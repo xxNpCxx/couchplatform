@@ -30,13 +30,14 @@
     "version:major": "npm version major && npm run update-version-files",
     "update-version-files": "node scripts/update-version.js",
     "release": "npm run test && npm run version:minor && git push origin main --tags",
-    "preinstall": "node scripts/pre-install.js",
+    "preinstall": "node scripts/render-build.js",
     "postinstall": "npm run migrate",
     "audit:fix": "npm audit fix",
     "deps:check": "npm outdated",
     "deps:update": "npm update",
     "clean": "rm -rf node_modules package-lock.json && npm install",
     "pre-check": "node scripts/pre-install.js",
+    "render-build": "node scripts/render-build.js",
     "setup": "npm run pre-check && npm run migrate"
   },
   "keywords": [
