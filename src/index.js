@@ -4,7 +4,7 @@ const MessageHandler = require('./handlers/messageHandler');
 const CallbackHandler = require('./handlers/callbackHandler');
 const db = require('./database/connection');
 const { createTables } = require('./database/migrate');
-const HealthServer = require('./server');
+const WebhookServer = require('./server');
 const InstanceChecker = require('../scripts/check-instance');
 
 class ConsultationBot {
@@ -12,7 +12,7 @@ class ConsultationBot {
         this.bot = null;
         this.messageHandler = null;
         this.callbackHandler = null;
-        this.healthServer = null;
+        this.webhookServer = null;
         this.instanceChecker = null;
         this.isRunning = false;
     }
@@ -34,22 +34,13 @@ class ConsultationBot {
             console.log('🗄️ Проверка базы данных...');
             await this.checkAndCreateTables();
 
-            // Создаем экземпляр бота с дополнительными настройками
+            // Создаем экземпляр бота для webhook
             this.bot = new TelegramBot(process.env.TELEGRAM_BOT_TOKEN, {
-                polling: {
-                    interval: 300,
-                    autoStart: false,
-                    params: {
-                        timeout: 10
-                    }
-                },
                 parse_mode: 'HTML',
                 request: {
                     timeout: 30000,
                     keepAlive: true,
-                    keepAliveMsecs: 1000,
-                    maxSockets: 1,
-                    maxFreeSockets: 1
+                    keepAliveMsecs: 1000
                 }
             });
 
@@ -62,14 +53,11 @@ class ConsultationBot {
             // Настраиваем обработчики событий
             this.setupEventHandlers();
 
-            // Запускаем HTTP сервер для health check
-            await this.startHealthServer();
-
-            // Запускаем polling с обработкой ошибок
-            await this.startPolling();
+            // Запускаем HTTP сервер с webhook
+            await this.startWebhookServer();
 
             this.isRunning = true;
-            console.log('🚀 Бот запущен и готов к работе');
+            console.log('🚀 Бот запущен и готов к работе через webhook');
 
         } catch (error) {
             console.error('❌ Ошибка инициализации бота:', error);
@@ -176,23 +164,9 @@ class ConsultationBot {
             console.error('Bot error:', error);
         });
 
-        // Обработка polling ошибок
-        this.bot.on('polling_error', async (error) => {
-            console.error('❌ Polling error:', error);
-            
-            // Если ошибка 409 (конфликт), перезапускаем polling
-            if (error.code === 'ETELEGRAM' && error.response && error.response.statusCode === 409) {
-                console.log('🔄 Обнаружен конфликт polling. Перезапускаем...');
-                
-                try {
-                    await this.bot.stopPolling();
-                    await new Promise(resolve => setTimeout(resolve, 3000));
-                    await this.bot.startPolling();
-                    console.log('✅ Polling перезапущен успешно');
-                } catch (restartError) {
-                    console.error('❌ Не удалось перезапустить polling:', restartError);
-                }
-            }
+        // Обработка webhook ошибок
+        this.bot.on('webhook_error', (error) => {
+            console.error('❌ Webhook error:', error);
         });
 
         // Обработка завершения работы
@@ -218,52 +192,16 @@ class ConsultationBot {
         });
     }
 
-    // Запуск HTTP сервера для health check
-    async startHealthServer() {
+    // Запуск HTTP сервера с webhook
+    async startWebhookServer() {
         try {
-            this.healthServer = new HealthServer(this);
-            this.healthServer.init();
-            await this.healthServer.start();
-            console.log('✅ HTTP сервер для health check запущен');
+            this.webhookServer = new WebhookServer(this);
+            this.webhookServer.init();
+            await this.webhookServer.start();
+            console.log('✅ HTTP сервер с webhook запущен');
         } catch (error) {
             console.error('❌ Ошибка запуска HTTP сервера:', error);
             // Не прерываем работу бота, если HTTP сервер не запустился
-        }
-    }
-
-    // Безопасный запуск polling
-    async startPolling() {
-        try {
-            console.log('🔄 Запуск polling...');
-            
-            // Останавливаем предыдущий polling если он запущен
-            if (this.bot.isPolling()) {
-                console.log('🛑 Останавливаем предыдущий polling...');
-                await this.bot.stopPolling();
-            }
-
-            // Запускаем новый polling
-            await this.bot.startPolling();
-            console.log('✅ Polling запущен успешно');
-            
-        } catch (error) {
-            console.error('❌ Ошибка запуска polling:', error);
-            
-            // Если ошибка 409 (конфликт), ждем и пробуем снова
-            if (error.code === 'ETELEGRAM' && error.response && error.response.statusCode === 409) {
-                console.log('⚠️ Обнаружен конфликт polling. Ждем 5 секунд и пробуем снова...');
-                await new Promise(resolve => setTimeout(resolve, 5000));
-                
-                try {
-                    await this.bot.startPolling();
-                    console.log('✅ Polling запущен после повторной попытки');
-                } catch (retryError) {
-                    console.error('❌ Не удалось запустить polling после повторной попытки:', retryError);
-                    throw retryError;
-                }
-            } else {
-                throw error;
-            }
         }
     }
 
@@ -281,16 +219,20 @@ class ConsultationBot {
                 console.log('✅ Файл блокировки удален');
             }
 
-            // Останавливаем HTTP сервер
-            if (this.healthServer) {
-                await this.healthServer.stop();
-                console.log('✅ HTTP сервер остановлен');
+            // Удаляем webhook
+            if (this.bot) {
+                try {
+                    await this.bot.deleteWebhook();
+                    console.log('✅ Webhook удален');
+                } catch (error) {
+                    console.error('❌ Ошибка удаления webhook:', error);
+                }
             }
 
-            // Останавливаем polling
-            if (this.bot) {
-                await this.bot.stopPolling();
-                console.log('✅ Polling остановлен');
+            // Останавливаем HTTP сервер
+            if (this.webhookServer) {
+                await this.webhookServer.stop();
+                console.log('✅ HTTP сервер остановлен');
             }
 
             // Закрываем соединение с базой данных

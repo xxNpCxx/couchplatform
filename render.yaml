@@ -27,6 +27,8 @@ services:
         value: 18
       - key: TABLE_PREFIX
         value: consultation_
+      - key: WEBHOOK_URL
+        sync: false
 
 databases:
   - name: consultation-db

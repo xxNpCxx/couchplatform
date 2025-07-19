@@ -97,6 +97,13 @@ npm run dev
 5. Настрой переменные окружения в Render Dashboard
 6. Деплой произойдет автоматически
 
+### Webhook Mode:
+
+Бот работает в режиме webhook для стабильной работы:
+- **Webhook URL**: `https://your-app.onrender.com/webhook`
+- **Health Check**: `https://your-app.onrender.com/health`
+- **Метод**: POST для webhook, GET для health check
+
 ### Health Check:
 
 Бот автоматически предоставляет health check endpoint:
@@ -108,6 +115,7 @@ npm run dev
 Health check проверяет:
 - ✅ Подключение к базе данных
 - ✅ Статус Telegram бота
+- ✅ Настройку webhook
 - ✅ Время работы сервиса
 - ✅ Использование памяти
 
@@ -139,6 +147,9 @@ src/
 ```
 
 ## 🌐 HTTP Endpoints
+
+### Webhook
+- **POST** `/webhook` - Endpoint для получения обновлений от Telegram
 
 ### Health Check
 - **GET** `/health` - Проверка состояния сервиса
