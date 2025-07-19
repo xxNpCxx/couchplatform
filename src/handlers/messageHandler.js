@@ -1,0 +1,398 @@
+const calendarService = require('../services/calendarService');
+const calendarKeyboard = require('../utils/calendarKeyboard');
+const moment = require('moment-timezone');
+
+class MessageHandler {
+    constructor(bot) {
+        this.bot = bot;
+        this.userStates = new Map(); // Хранение состояний пользователей
+        this.timezone = process.env.TIMEZONE || 'Europe/Moscow';
+    }
+
+    // Обработка команды /start
+    async handleStart(msg) {
+        const chatId = msg.chat.id;
+        const userId = msg.from.id;
+        const userName = msg.from.first_name || msg.from.username || 'Пользователь';
+
+        const welcomeText = `👋 Привет, ${userName}!
+
+🎯 Я помогу тебе записаться на консультацию.
+
+📅 Выбери удобную дату и время из календаря, и я забронирую для тебя слот.
+
+💡 Что ты можешь сделать:
+• 📅 Записаться на консультацию
+• 📋 Посмотреть свои записи
+• ❌ Отменить запись
+• ℹ️ Получить информацию
+
+Нажми кнопку ниже, чтобы начать:`;
+
+        const keyboard = calendarKeyboard.generateMainKeyboard();
+
+        await this.bot.sendMessage(chatId, welcomeText, {
+            reply_markup: {
+                inline_keyboard: keyboard
+            }
+        });
+    }
+
+    // Обработка команды /admin (только для администратора)
+    async handleAdmin(msg) {
+        const chatId = msg.chat.id;
+        const userId = msg.from.id;
+
+        if (userId.toString() !== process.env.ADMIN_USER_ID) {
+            await this.bot.sendMessage(chatId, '❌ У вас нет доступа к административной панели.');
+            return;
+        }
+
+        const adminText = `🔧 Панель администратора
+
+Здесь ты можешь управлять:
+• 📅 Календарем и доступными слотами
+• 👥 Просматривать все записи
+• ⚙️ Настраивать рабочие часы и длительность консультаций
+• 📊 Смотреть статистику
+
+Выбери действие:`;
+
+        const keyboard = calendarKeyboard.generateAdminKeyboard();
+
+        await this.bot.sendMessage(chatId, adminText, {
+            reply_markup: {
+                inline_keyboard: keyboard
+            }
+        });
+    }
+
+    // Обработка команды /help
+    async handleHelp(msg) {
+        const chatId = msg.chat.id;
+
+        const helpText = `ℹ️ Справка по использованию бота
+
+📅 **Запись на консультацию:**
+1. Нажми "📅 Записаться на консультацию"
+2. Выбери удобную дату в календаре
+3. Выбери подходящее время
+4. Подтверди запись
+
+📋 **Мои записи:**
+• Просмотр всех твоих активных записей
+• Информация о дате, времени и статусе
+
+❌ **Отмена записи:**
+• Выбери запись для отмены
+• Подтверди отмену
+
+🔧 **Для администратора:**
+• Используй /admin для доступа к панели управления
+• Настраивай рабочие часы и доступные слоты
+• Просматривай все записи
+
+💡 **Дополнительно:**
+• Бот работает в часовом поясе: ${this.timezone}
+• Записи можно отменить не позднее чем за 24 часа
+• При возникновении проблем обращайся к администратору`;
+
+        await this.bot.sendMessage(chatId, helpText, {
+            parse_mode: 'Markdown'
+        });
+    }
+
+    // Обработка текстовых сообщений
+    async handleTextMessage(msg) {
+        const chatId = msg.chat.id;
+        const userId = msg.from.id;
+        const text = msg.text;
+
+        // Проверяем состояние пользователя
+        const userState = this.userStates.get(userId);
+        
+        if (userState) {
+            await this.handleUserState(msg, userState);
+            return;
+        }
+
+        // Обработка обычных текстовых сообщений
+        switch (text.toLowerCase()) {
+            case 'меню':
+            case 'главное меню':
+            case 'начать':
+                await this.showMainMenu(chatId);
+                break;
+            case 'помощь':
+            case 'help':
+                await this.handleHelp(msg);
+                break;
+            default:
+                await this.bot.sendMessage(chatId, 
+                    'Не понимаю эту команду. Используй кнопки меню или напиши "помощь" для справки.');
+        }
+    }
+
+    // Обработка состояний пользователя
+    async handleUserState(msg, state) {
+        const chatId = msg.chat.id;
+        const userId = msg.from.id;
+        const text = msg.text;
+
+        switch (state.type) {
+            case 'waiting_name':
+                await this.handleNameInput(msg, text);
+                break;
+            case 'waiting_phone':
+                await this.handlePhoneInput(msg, text);
+                break;
+            case 'waiting_notes':
+                await this.handleNotesInput(msg, text);
+                break;
+            case 'admin_working_hours':
+                await this.handleAdminWorkingHours(msg, text);
+                break;
+            case 'admin_duration':
+                await this.handleAdminDuration(msg, text);
+                break;
+            default:
+                this.userStates.delete(userId);
+                await this.bot.sendMessage(chatId, 'Произошла ошибка. Попробуй снова.');
+        }
+    }
+
+    // Обработка ввода имени
+    async handleNameInput(msg, name) {
+        const chatId = msg.chat.id;
+        const userId = msg.from.id;
+
+        if (name.length < 2) {
+            await this.bot.sendMessage(chatId, '❌ Имя должно содержать минимум 2 символа. Попробуй снова:');
+            return;
+        }
+
+        const userState = this.userStates.get(userId);
+        userState.userName = name;
+        userState.type = 'waiting_phone';
+        this.userStates.set(userId, userState);
+
+        await this.bot.sendMessage(chatId, 
+            '📱 Теперь введи свой номер телефона (например: +7 999 123-45-67):');
+    }
+
+    // Обработка ввода телефона
+    async handlePhoneInput(msg, phone) {
+        const chatId = msg.chat.id;
+        const userId = msg.from.id;
+
+        // Простая валидация телефона
+        const phoneRegex = /^[\+]?[0-9\s\-\(\)]{10,}$/;
+        if (!phoneRegex.test(phone)) {
+            await this.bot.sendMessage(chatId, 
+                '❌ Неверный формат номера телефона. Попробуй снова (например: +7 999 123-45-67):');
+            return;
+        }
+
+        const userState = this.userStates.get(userId);
+        userState.userPhone = phone;
+        userState.type = 'waiting_notes';
+        this.userStates.set(userId, userState);
+
+        await this.bot.sendMessage(chatId, 
+            '📝 Хочешь добавить комментарий к записи? (или напиши "нет" для пропуска):');
+    }
+
+    // Обработка ввода комментария
+    async handleNotesInput(msg, notes) {
+        const chatId = msg.chat.id;
+        const userId = msg.from.id;
+
+        const userState = this.userStates.get(userId);
+        
+        if (notes.toLowerCase() !== 'нет') {
+            userState.notes = notes;
+        }
+
+        // Создаем запись
+        try {
+            const consultation = await calendarService.bookSlot(
+                userState.slotId,
+                userId,
+                userState.userName,
+                userState.userPhone,
+                userState.notes || ''
+            );
+
+            const slot = await calendarService.getSlotById(userState.slotId);
+            const dateText = moment.tz(slot.date, this.timezone).format('DD MMMM YYYY');
+            const timeText = `${slot.start_time} - ${slot.end_time}`;
+
+            const successText = `✅ Запись успешно создана!
+
+📅 Дата: ${dateText}
+🕐 Время: ${timeText}
+👤 Имя: ${userState.userName}
+📱 Телефон: ${userState.userPhone}
+${userState.notes ? `📝 Комментарий: ${userState.notes}` : ''}
+
+Мы свяжемся с тобой для подтверждения записи.`;
+
+            await this.bot.sendMessage(chatId, successText);
+            
+            // Уведомляем администратора
+            await this.notifyAdmin(consultation, slot);
+
+        } catch (error) {
+            console.error('Error creating booking:', error);
+            await this.bot.sendMessage(chatId, 
+                '❌ Произошла ошибка при создании записи. Попробуй снова позже.');
+        }
+
+        // Очищаем состояние пользователя
+        this.userStates.delete(userId);
+        await this.showMainMenu(chatId);
+    }
+
+    // Обработка ввода рабочих часов администратором
+    async handleAdminWorkingHours(msg, text) {
+        const chatId = msg.chat.id;
+        const userId = msg.from.id;
+
+        const hoursMatch = text.match(/^(\d{1,2})-(\d{1,2})$/);
+        if (!hoursMatch) {
+            await this.bot.sendMessage(chatId, 
+                '❌ Неверный формат. Введи рабочие часы в формате "9-18":');
+            return;
+        }
+
+        const startHour = parseInt(hoursMatch[1]);
+        const endHour = parseInt(hoursMatch[2]);
+
+        if (startHour < 0 || startHour > 23 || endHour < 0 || endHour > 23 || startHour >= endHour) {
+            await this.bot.sendMessage(chatId, 
+                '❌ Неверные часы. Начало должно быть меньше конца, часы от 0 до 23:');
+            return;
+        }
+
+        try {
+            const settings = await calendarService.getAdminSettings();
+            await calendarService.updateAdminSettings({
+                ...settings,
+                working_hours_start: startHour,
+                working_hours_end: endHour
+            });
+
+            await this.bot.sendMessage(chatId, 
+                `✅ Рабочие часы обновлены: ${startHour}:00 - ${endHour}:00`);
+            
+        } catch (error) {
+            console.error('Error updating working hours:', error);
+            await this.bot.sendMessage(chatId, '❌ Ошибка при обновлении настроек.');
+        }
+
+        this.userStates.delete(userId);
+        await this.showAdminMenu(chatId);
+    }
+
+    // Обработка ввода длительности консультации
+    async handleAdminDuration(msg, text) {
+        const chatId = msg.chat.id;
+        const userId = msg.from.id;
+
+        const duration = parseInt(text);
+        if (isNaN(duration) || duration < 15 || duration > 480) {
+            await this.bot.sendMessage(chatId, 
+                '❌ Неверная длительность. Введи число от 15 до 480 минут:');
+            return;
+        }
+
+        try {
+            const settings = await calendarService.getAdminSettings();
+            await calendarService.updateAdminSettings({
+                ...settings,
+                consultation_duration: duration
+            });
+
+            await this.bot.sendMessage(chatId, 
+                `✅ Длительность консультации обновлена: ${duration} минут`);
+            
+        } catch (error) {
+            console.error('Error updating duration:', error);
+            await this.bot.sendMessage(chatId, '❌ Ошибка при обновлении настроек.');
+        }
+
+        this.userStates.delete(userId);
+        await this.showAdminMenu(chatId);
+    }
+
+    // Показать главное меню
+    async showMainMenu(chatId) {
+        const menuText = `🎯 Главное меню
+
+Выбери действие:`;
+
+        const keyboard = calendarKeyboard.generateMainKeyboard();
+
+        await this.bot.sendMessage(chatId, menuText, {
+            reply_markup: {
+                inline_keyboard: keyboard
+            }
+        });
+    }
+
+    // Показать админ меню
+    async showAdminMenu(chatId) {
+        const adminText = `🔧 Панель администратора
+
+Выбери действие:`;
+
+        const keyboard = calendarKeyboard.generateAdminKeyboard();
+
+        await this.bot.sendMessage(chatId, adminText, {
+            reply_markup: {
+                inline_keyboard: keyboard
+            }
+        });
+    }
+
+    // Уведомление администратора о новой записи
+    async notifyAdmin(consultation, slot) {
+        const adminId = process.env.ADMIN_USER_ID;
+        if (!adminId) return;
+
+        const dateText = moment.tz(slot.date, this.timezone).format('DD MMMM YYYY');
+        const timeText = `${slot.start_time} - ${slot.end_time}`;
+
+        const notificationText = `🔔 Новая запись на консультацию!
+
+📅 Дата: ${dateText}
+🕐 Время: ${timeText}
+👤 Имя: ${consultation.user_name}
+📱 Телефон: ${consultation.user_phone}
+${consultation.notes ? `📝 Комментарий: ${consultation.notes}` : ''}
+🆔 ID пользователя: ${consultation.user_id}`;
+
+        try {
+            await this.bot.sendMessage(adminId, notificationText);
+        } catch (error) {
+            console.error('Error sending admin notification:', error);
+        }
+    }
+
+    // Установить состояние пользователя
+    setUserState(userId, state) {
+        this.userStates.set(userId, state);
+    }
+
+    // Получить состояние пользователя
+    getUserState(userId) {
+        return this.userStates.get(userId);
+    }
+
+    // Очистить состояние пользователя
+    clearUserState(userId) {
+        this.userStates.delete(userId);
+    }
+}
+
+module.exports = MessageHandler; 

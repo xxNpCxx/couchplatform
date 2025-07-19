@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: consultation-bot
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: ADMIN_USER_ID
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: consultation-db
+          property: connectionString
+      - key: TIMEZONE
+        value: Europe/Moscow
+      - key: CONSULTATION_DURATION_MINUTES
+        value: 60
+      - key: WORKING_HOURS_START
+        value: 9
+      - key: WORKING_HOURS_END
+        value: 18
+
+databases:
+  - name: consultation-db
+    databaseName: consultation_bot
+    user: consultation_user
+    plan: free 

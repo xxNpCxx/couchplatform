@@ -1,0 +1,277 @@
+const moment = require('moment-timezone');
+const db = require('../database/connection');
+
+class CalendarService {
+    constructor() {
+        this.timezone = process.env.TIMEZONE || 'Europe/Moscow';
+        this.consultationDuration = parseInt(process.env.CONSULTATION_DURATION_MINUTES) || 60;
+    }
+
+    // Получение настроек администратора
+    async getAdminSettings() {
+        try {
+            const result = await db.query('SELECT * FROM admin_settings ORDER BY id DESC LIMIT 1');
+            return result.rows[0] || {
+                working_hours_start: 9,
+                working_hours_end: 18,
+                consultation_duration: 60,
+                timezone: this.timezone
+            };
+        } catch (error) {
+            console.error('Error getting admin settings:', error);
+            throw error;
+        }
+    }
+
+    // Обновление настроек администратора
+    async updateAdminSettings(settings) {
+        try {
+            const { working_hours_start, working_hours_end, consultation_duration, timezone } = settings;
+            const result = await db.query(`
+                UPDATE admin_settings 
+                SET working_hours_start = $1, working_hours_end = $2, 
+                    consultation_duration = $3, timezone = $4, updated_at = CURRENT_TIMESTAMP
+                WHERE id = (SELECT id FROM admin_settings ORDER BY id DESC LIMIT 1)
+                RETURNING *
+            `, [working_hours_start, working_hours_end, consultation_duration, timezone]);
+            
+            return result.rows[0];
+        } catch (error) {
+            console.error('Error updating admin settings:', error);
+            throw error;
+        }
+    }
+
+    // Генерация временных слотов для определенной даты
+    async generateSlotsForDate(date) {
+        try {
+            const settings = await this.getAdminSettings();
+            const slots = [];
+            const startHour = settings.working_hours_start;
+            const endHour = settings.working_hours_end;
+            const duration = settings.consultation_duration;
+
+            const currentDate = moment.tz(date, this.timezone);
+            const startTime = currentDate.clone().hour(startHour).minute(0);
+            const endTime = currentDate.clone().hour(endHour).minute(0);
+
+            while (startTime.isBefore(endTime)) {
+                const slotEndTime = startTime.clone().add(duration, 'minutes');
+                
+                if (slotEndTime.isAfter(endTime)) break;
+
+                slots.push({
+                    date: currentDate.format('YYYY-MM-DD'),
+                    start_time: startTime.format('HH:mm'),
+                    end_time: slotEndTime.format('HH:mm')
+                });
+
+                startTime.add(duration, 'minutes');
+            }
+
+            return slots;
+        } catch (error) {
+            console.error('Error generating slots:', error);
+            throw error;
+        }
+    }
+
+    // Добавление доступных слотов для даты
+    async addAvailableSlots(date) {
+        try {
+            const slots = await this.generateSlotsForDate(date);
+            const insertedSlots = [];
+
+            for (const slot of slots) {
+                const result = await db.query(`
+                    INSERT INTO available_slots (date, start_time, end_time)
+                    VALUES ($1, $2, $3)
+                    ON CONFLICT (date, start_time) DO NOTHING
+                    RETURNING *
+                `, [slot.date, slot.start_time, slot.end_time]);
+
+                if (result.rows[0]) {
+                    insertedSlots.push(result.rows[0]);
+                }
+            }
+
+            return insertedSlots;
+        } catch (error) {
+            console.error('Error adding available slots:', error);
+            throw error;
+        }
+    }
+
+    // Получение доступных слотов для месяца
+    async getAvailableSlotsForMonth(year, month) {
+        try {
+            const startDate = moment.tz(`${year}-${month.toString().padStart(2, '0')}-01`, this.timezone);
+            const endDate = startDate.clone().endOf('month');
+
+            const result = await db.query(`
+                SELECT 
+                    id, date, start_time, end_time, is_available,
+                    CASE WHEN c.id IS NOT NULL THEN false ELSE is_available END as is_booked
+                FROM available_slots s
+                LEFT JOIN consultations c ON s.id = c.slot_id AND c.status = 'confirmed'
+                WHERE date >= $1 AND date <= $2
+                ORDER BY date, start_time
+            `, [startDate.format('YYYY-MM-DD'), endDate.format('YYYY-MM-DD')]);
+
+            return result.rows;
+        } catch (error) {
+            console.error('Error getting available slots for month:', error);
+            throw error;
+        }
+    }
+
+    // Получение доступных слотов для конкретной даты
+    async getAvailableSlotsForDate(date) {
+        try {
+            const result = await db.query(`
+                SELECT 
+                    id, date, start_time, end_time, is_available,
+                    CASE WHEN c.id IS NOT NULL THEN false ELSE is_available END as is_booked
+                FROM available_slots s
+                LEFT JOIN consultations c ON s.id = c.slot_id AND c.status = 'confirmed'
+                WHERE date = $1 AND is_available = true
+                ORDER BY start_time
+            `, [date]);
+
+            return result.rows.filter(slot => slot.is_booked);
+        } catch (error) {
+            console.error('Error getting available slots for date:', error);
+            throw error;
+        }
+    }
+
+    // Бронирование слота
+    async bookSlot(slotId, userId, userName, userPhone, notes = '') {
+        try {
+            const client = await db.getClient();
+            
+            try {
+                await client.query('BEGIN');
+
+                // Проверяем, что слот доступен
+                const slotCheck = await client.query(`
+                    SELECT s.*, CASE WHEN c.id IS NOT NULL THEN false ELSE s.is_available END as is_booked
+                    FROM available_slots s
+                    LEFT JOIN consultations c ON s.id = c.slot_id AND c.status = 'confirmed'
+                    WHERE s.id = $1
+                `, [slotId]);
+
+                if (!slotCheck.rows[0] || !slotCheck.rows[0].is_booked) {
+                    throw new Error('Slot is not available');
+                }
+
+                // Создаем запись на консультацию
+                const consultation = await client.query(`
+                    INSERT INTO consultations (slot_id, user_id, user_name, user_phone, notes)
+                    VALUES ($1, $2, $3, $4, $5)
+                    RETURNING *
+                `, [slotId, userId, userName, userPhone, notes]);
+
+                await client.query('COMMIT');
+                return consultation.rows[0];
+            } catch (error) {
+                await client.query('ROLLBACK');
+                throw error;
+            } finally {
+                client.release();
+            }
+        } catch (error) {
+            console.error('Error booking slot:', error);
+            throw error;
+        }
+    }
+
+    // Отмена бронирования
+    async cancelBooking(consultationId, userId) {
+        try {
+            const result = await db.query(`
+                UPDATE consultations 
+                SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
+                WHERE id = $1 AND user_id = $2
+                RETURNING *
+            `, [consultationId, userId]);
+
+            return result.rows[0];
+        } catch (error) {
+            console.error('Error cancelling booking:', error);
+            throw error;
+        }
+    }
+
+    // Получение записей пользователя
+    async getUserBookings(userId) {
+        try {
+            const result = await db.query(`
+                SELECT 
+                    c.id, c.user_name, c.user_phone, c.status, c.notes, c.created_at,
+                    s.date, s.start_time, s.end_time
+                FROM consultations c
+                JOIN available_slots s ON c.slot_id = s.id
+                WHERE c.user_id = $1 AND c.status = 'confirmed'
+                ORDER BY s.date, s.start_time
+            `, [userId]);
+
+            return result.rows;
+        } catch (error) {
+            console.error('Error getting user bookings:', error);
+            throw error;
+        }
+    }
+
+    // Получение всех записей (для администратора)
+    async getAllBookings() {
+        try {
+            const result = await db.query(`
+                SELECT 
+                    c.id, c.user_id, c.user_name, c.user_phone, c.status, c.notes, c.created_at,
+                    s.date, s.start_time, s.end_time
+                FROM consultations c
+                JOIN available_slots s ON c.slot_id = s.id
+                ORDER BY s.date DESC, s.start_time DESC
+            `);
+
+            return result.rows;
+        } catch (error) {
+            console.error('Error getting all bookings:', error);
+            throw error;
+        }
+    }
+
+    // Удаление слота (для администратора)
+    async removeSlot(slotId) {
+        try {
+            const result = await db.query(`
+                UPDATE available_slots 
+                SET is_available = false, updated_at = CURRENT_TIMESTAMP
+                WHERE id = $1
+                RETURNING *
+            `, [slotId]);
+
+            return result.rows[0];
+        } catch (error) {
+            console.error('Error removing slot:', error);
+            throw error;
+        }
+    }
+
+    // Получение слота по ID
+    async getSlotById(slotId) {
+        try {
+            const result = await db.query(`
+                SELECT * FROM available_slots WHERE id = $1
+            `, [slotId]);
+
+            return result.rows[0];
+        } catch (error) {
+            console.error('Error getting slot by ID:', error);
+            throw error;
+        }
+    }
+}
+
+module.exports = new CalendarService(); 

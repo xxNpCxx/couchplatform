@@ -1,0 +1,466 @@
+const calendarService = require('../services/calendarService');
+const calendarKeyboard = require('../utils/calendarKeyboard');
+const moment = require('moment-timezone');
+
+class CallbackHandler {
+    constructor(bot, messageHandler) {
+        this.bot = bot;
+        this.messageHandler = messageHandler;
+        this.timezone = process.env.TIMEZONE || 'Europe/Moscow';
+    }
+
+    // Обработка callback запросов
+    async handleCallback(callbackQuery) {
+        const chatId = callbackQuery.message.chat.id;
+        const userId = callbackQuery.from.id;
+        const data = callbackQuery.data;
+
+        try {
+            // Отвечаем на callback чтобы убрать "часики" у кнопки
+            await this.bot.answerCallbackQuery(callbackQuery.id);
+
+            // Обрабатываем различные типы callback
+            if (data.startsWith('date_')) {
+                await this.handleDateSelection(chatId, userId, data, callbackQuery);
+            } else if (data.startsWith('month_')) {
+                await this.handleMonthSelection(chatId, data, callbackQuery);
+            } else if (data.startsWith('slot_')) {
+                await this.handleSlotSelection(chatId, userId, data, callbackQuery);
+            } else if (data.startsWith('confirm_booking_')) {
+                await this.handleBookingConfirmation(chatId, userId, data);
+            } else if (data.startsWith('cancel_booking_')) {
+                await this.handleBookingCancellation(chatId, userId, data);
+            } else if (data.startsWith('admin_')) {
+                await this.handleAdminCallback(chatId, userId, data);
+            } else {
+                await this.handleGeneralCallback(chatId, userId, data);
+            }
+
+        } catch (error) {
+            console.error('Error handling callback:', error);
+            await this.bot.sendMessage(chatId, '❌ Произошла ошибка. Попробуй снова.');
+        }
+    }
+
+    // Обработка выбора даты
+    async handleDateSelection(chatId, userId, data, callbackQuery) {
+        const date = data.replace('date_', '');
+        
+        try {
+            // Проверяем, есть ли уже слоты для этой даты
+            let slots = await calendarService.getAvailableSlotsForDate(date);
+            
+            if (slots.length === 0) {
+                // Генерируем слоты для этой даты
+                await calendarService.addAvailableSlots(date);
+                slots = await calendarService.getAvailableSlotsForDate(date);
+            }
+
+            const keyboard = calendarKeyboard.generateTimeSlotsKeyboard(slots, date);
+            
+            await this.bot.editMessageText(
+                `📅 Выбери удобное время для записи на ${moment.tz(date, this.timezone).format('DD MMMM YYYY, dddd')}:`,
+                {
+                    chat_id: chatId,
+                    message_id: callbackQuery.message.message_id,
+                    reply_markup: {
+                        inline_keyboard: keyboard
+                    }
+                }
+            );
+
+        } catch (error) {
+            console.error('Error handling date selection:', error);
+            await this.bot.sendMessage(chatId, '❌ Ошибка при загрузке временных слотов.');
+        }
+    }
+
+    // Обработка выбора месяца
+    async handleMonthSelection(chatId, data, callbackQuery) {
+        const [year, month] = data.replace('month_', '').split('_').map(Number);
+        
+        try {
+            const keyboard = calendarKeyboard.generateMonthCalendar(year, month);
+            
+            await this.bot.editMessageText(
+                `📅 Выбери дату для записи:`,
+                {
+                    chat_id: chatId,
+                    message_id: callbackQuery.message.message_id,
+                    reply_markup: {
+                        inline_keyboard: keyboard
+                    }
+                }
+            );
+
+        } catch (error) {
+            console.error('Error handling month selection:', error);
+            await this.bot.sendMessage(chatId, '❌ Ошибка при загрузке календаря.');
+        }
+    }
+
+    // Обработка выбора временного слота
+    async handleSlotSelection(chatId, userId, data, callbackQuery) {
+        const slotId = data.replace('slot_', '');
+        
+        try {
+            const slot = await calendarService.getSlotById(slotId);
+            if (!slot) {
+                await this.bot.sendMessage(chatId, '❌ Слот не найден.');
+                return;
+            }
+
+            const dateText = moment.tz(slot.date, this.timezone).format('DD MMMM YYYY');
+            const timeText = `${slot.start_time} - ${slot.end_time}`;
+
+            const confirmationText = `📅 Подтверждение записи
+
+📅 Дата: ${dateText}
+🕐 Время: ${timeText}
+
+Для завершения записи нужно ввести твои данные.`;
+
+            const keyboard = calendarKeyboard.generateBookingConfirmationKeyboard(slotId, slot.date, timeText);
+
+            await this.bot.editMessageText(confirmationText, {
+                chat_id: chatId,
+                message_id: callbackQuery.message.message_id,
+                reply_markup: {
+                    inline_keyboard: keyboard
+                }
+            });
+
+        } catch (error) {
+            console.error('Error handling slot selection:', error);
+            await this.bot.sendMessage(chatId, '❌ Ошибка при выборе времени.');
+        }
+    }
+
+    // Обработка подтверждения бронирования
+    async handleBookingConfirmation(chatId, userId, data) {
+        const slotId = data.replace('confirm_booking_', '');
+        
+        // Устанавливаем состояние пользователя для сбора данных
+        this.messageHandler.setUserState(userId, {
+            type: 'waiting_name',
+            slotId: slotId
+        });
+
+        await this.bot.sendMessage(chatId, 
+            '👤 Введи свое имя (минимум 2 символа):');
+    }
+
+    // Обработка отмены бронирования
+    async handleBookingCancellation(chatId, userId, data) {
+        const consultationId = data.replace('cancel_booking_', '');
+        
+        try {
+            const result = await calendarService.cancelBooking(consultationId, userId);
+            
+            if (result) {
+                await this.bot.sendMessage(chatId, '✅ Запись успешно отменена.');
+            } else {
+                await this.bot.sendMessage(chatId, '❌ Запись не найдена или уже отменена.');
+            }
+        } catch (error) {
+            console.error('Error cancelling booking:', error);
+            await this.bot.sendMessage(chatId, '❌ Ошибка при отмене записи.');
+        }
+    }
+
+    // Обработка админских callback
+    async handleAdminCallback(chatId, userId, data) {
+        // Проверяем права администратора
+        if (userId.toString() !== process.env.ADMIN_USER_ID) {
+            await this.bot.sendMessage(chatId, '❌ У вас нет доступа к административной панели.');
+            return;
+        }
+
+        switch (data) {
+            case 'admin_calendar':
+                await this.showAdminCalendar(chatId);
+                break;
+            case 'admin_bookings':
+                await this.showAllBookings(chatId);
+                break;
+            case 'admin_settings':
+                await this.showAdminSettings(chatId);
+                break;
+            case 'admin_stats':
+                await this.showAdminStats(chatId);
+                break;
+            case 'admin_working_hours':
+                await this.handleAdminWorkingHours(chatId, userId);
+                break;
+            case 'admin_duration':
+                await this.handleAdminDuration(chatId, userId);
+                break;
+            case 'admin_timezone':
+                await this.handleAdminTimezone(chatId, userId);
+                break;
+            case 'admin_back':
+                await this.showAdminMenu(chatId);
+                break;
+            default:
+                await this.bot.sendMessage(chatId, '❌ Неизвестная команда администратора.');
+        }
+    }
+
+    // Обработка общих callback
+    async handleGeneralCallback(chatId, userId, data) {
+        switch (data) {
+            case 'book_consultation':
+                await this.showCalendar(chatId);
+                break;
+            case 'my_bookings':
+                await this.showUserBookings(chatId, userId);
+                break;
+            case 'cancel_my_booking':
+                await this.showCancelBookings(chatId, userId);
+                break;
+            case 'info':
+                await this.showInfo(chatId);
+                break;
+            case 'back_to_calendar':
+                await this.showCalendar(chatId);
+                break;
+            case 'back_to_main':
+                await this.messageHandler.showMainMenu(chatId);
+                break;
+            case 'cancel_booking':
+                await this.messageHandler.clearUserState(userId);
+                await this.messageHandler.showMainMenu(chatId);
+                break;
+            case 'no_slots':
+                await this.bot.sendMessage(chatId, '❌ На эту дату нет доступных слотов.');
+                break;
+            case 'no_bookings':
+                await this.bot.sendMessage(chatId, '❌ У вас нет активных записей.');
+                break;
+            default:
+                // Игнорируем неизвестные callback
+                break;
+        }
+    }
+
+    // Показать календарь
+    async showCalendar(chatId) {
+        const currentDate = moment.tz(this.timezone);
+        const keyboard = calendarKeyboard.generateMonthCalendar(
+            currentDate.year(), 
+            currentDate.month() + 1
+        );
+
+        await this.bot.sendMessage(chatId, '📅 Выбери дату для записи:', {
+            reply_markup: {
+                inline_keyboard: keyboard
+            }
+        });
+    }
+
+    // Показать записи пользователя
+    async showUserBookings(chatId, userId) {
+        try {
+            const bookings = await calendarService.getUserBookings(userId);
+            
+            if (bookings.length === 0) {
+                await this.bot.sendMessage(chatId, '📋 У вас пока нет активных записей.');
+                return;
+            }
+
+            let bookingsText = '📋 Ваши записи:\n\n';
+            bookings.forEach((booking, index) => {
+                const dateText = moment.tz(booking.date, this.timezone).format('DD.MM.YYYY');
+                const timeText = `${booking.start_time} - ${booking.end_time}`;
+                bookingsText += `${index + 1}. 📅 ${dateText} 🕐 ${timeText}\n`;
+                if (booking.notes) {
+                    bookingsText += `   📝 ${booking.notes}\n`;
+                }
+                bookingsText += '\n';
+            });
+
+            await this.bot.sendMessage(chatId, bookingsText);
+
+        } catch (error) {
+            console.error('Error showing user bookings:', error);
+            await this.bot.sendMessage(chatId, '❌ Ошибка при загрузке записей.');
+        }
+    }
+
+    // Показать отмену записей
+    async showCancelBookings(chatId, userId) {
+        try {
+            const bookings = await calendarService.getUserBookings(userId);
+            const keyboard = calendarKeyboard.generateCancelBookingKeyboard(bookings);
+
+            await this.bot.sendMessage(chatId, '❌ Выбери запись для отмены:', {
+                reply_markup: {
+                    inline_keyboard: keyboard
+                }
+            });
+
+        } catch (error) {
+            console.error('Error showing cancel bookings:', error);
+            await this.bot.sendMessage(chatId, '❌ Ошибка при загрузке записей.');
+        }
+    }
+
+    // Показать информацию
+    async showInfo(chatId) {
+        const infoText = `ℹ️ Информация о консультациях
+
+📅 **Как записаться:**
+1. Выбери удобную дату в календаре
+2. Выбери подходящее время
+3. Введи свои данные
+4. Подтверди запись
+
+⏰ **Рабочие часы:**
+Будни: 9:00 - 18:00
+Выходные: по договоренности
+
+📞 **Контакты:**
+Для связи с администратором используй команду /admin
+
+💡 **Важно:**
+• Записи можно отменить не позднее чем за 24 часа
+• Приходи на консультацию вовремя
+• При отмене предупреди заранее
+
+🌍 **Часовой пояс:** ${this.timezone}`;
+
+        await this.bot.sendMessage(chatId, infoText, {
+            parse_mode: 'Markdown'
+        });
+    }
+
+    // Админские функции
+    async showAdminCalendar(chatId) {
+        const currentDate = moment.tz(this.timezone);
+        const keyboard = calendarKeyboard.generateMonthCalendar(
+            currentDate.year(), 
+            currentDate.month() + 1
+        );
+
+        await this.bot.sendMessage(chatId, '📅 Управление календарем. Выбери дату:', {
+            reply_markup: {
+                inline_keyboard: keyboard
+            }
+        });
+    }
+
+    async showAllBookings(chatId) {
+        try {
+            const bookings = await calendarService.getAllBookings();
+            
+            if (bookings.length === 0) {
+                await this.bot.sendMessage(chatId, '📋 Записей пока нет.');
+                return;
+            }
+
+            let bookingsText = '📋 Все записи:\n\n';
+            bookings.forEach((booking, index) => {
+                const dateText = moment.tz(booking.date, this.timezone).format('DD.MM.YYYY');
+                const timeText = `${booking.start_time} - ${booking.end_time}`;
+                const status = booking.status === 'confirmed' ? '✅' : '❌';
+                
+                bookingsText += `${index + 1}. ${status} ${dateText} ${timeText}\n`;
+                bookingsText += `   👤 ${booking.user_name} 📱 ${booking.user_phone}\n`;
+                if (booking.notes) {
+                    bookingsText += `   📝 ${booking.notes}\n`;
+                }
+                bookingsText += '\n';
+            });
+
+            // Разбиваем на части если текст слишком длинный
+            if (bookingsText.length > 4096) {
+                const parts = bookingsText.match(/.{1,4096}/g);
+                for (const part of parts) {
+                    await this.bot.sendMessage(chatId, part);
+                }
+            } else {
+                await this.bot.sendMessage(chatId, bookingsText);
+            }
+
+        } catch (error) {
+            console.error('Error showing all bookings:', error);
+            await this.bot.sendMessage(chatId, '❌ Ошибка при загрузке записей.');
+        }
+    }
+
+    async showAdminSettings(chatId) {
+        try {
+            const settings = await calendarService.getAdminSettings();
+            const settingsText = `⚙️ Текущие настройки:
+
+🕐 Рабочие часы: ${settings.working_hours_start}:00 - ${settings.working_hours_end}:00
+⏱️ Длительность консультации: ${settings.consultation_duration} минут
+🌍 Часовой пояс: ${settings.timezone}`;
+
+            const keyboard = calendarKeyboard.generateAdminSettingsKeyboard();
+
+            await this.bot.sendMessage(chatId, settingsText, {
+                reply_markup: {
+                    inline_keyboard: keyboard
+                }
+            });
+
+        } catch (error) {
+            console.error('Error showing admin settings:', error);
+            await this.bot.sendMessage(chatId, '❌ Ошибка при загрузке настроек.');
+        }
+    }
+
+    async showAdminStats(chatId) {
+        try {
+            const bookings = await calendarService.getAllBookings();
+            const confirmedBookings = bookings.filter(b => b.status === 'confirmed');
+            const cancelledBookings = bookings.filter(b => b.status === 'cancelled');
+
+            const statsText = `📊 Статистика:
+
+📅 Всего записей: ${bookings.length}
+✅ Подтвержденных: ${confirmedBookings.length}
+❌ Отмененных: ${cancelledBookings.length}
+
+📈 За последние 7 дней: ${bookings.filter(b => 
+                moment.tz(b.created_at, this.timezone).isAfter(moment.tz(this.timezone).subtract(7, 'days'))
+            ).length}`;
+
+            await this.bot.sendMessage(chatId, statsText);
+
+        } catch (error) {
+            console.error('Error showing admin stats:', error);
+            await this.bot.sendMessage(chatId, '❌ Ошибка при загрузке статистики.');
+        }
+    }
+
+    async handleAdminWorkingHours(chatId, userId) {
+        this.messageHandler.setUserState(userId, {
+            type: 'admin_working_hours'
+        });
+
+        await this.bot.sendMessage(chatId, 
+            '🕐 Введи рабочие часы в формате "9-18" (начало-конец):');
+    }
+
+    async handleAdminDuration(chatId, userId) {
+        this.messageHandler.setUserState(userId, {
+            type: 'admin_duration'
+        });
+
+        await this.bot.sendMessage(chatId, 
+            '⏱️ Введи длительность консультации в минутах (от 15 до 480):');
+    }
+
+    async handleAdminTimezone(chatId, userId) {
+        await this.bot.sendMessage(chatId, 
+            '🌍 Для изменения часового пояса отредактируй переменную TIMEZONE в настройках бота.');
+    }
+
+    async showAdminMenu(chatId) {
+        await this.messageHandler.showAdminMenu(chatId);
+    }
+}
+
+module.exports = CallbackHandler; 

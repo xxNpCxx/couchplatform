@@ -1,0 +1,29 @@
+{
+  "name": "consultation-bot",
+  "version": "1.0.0",
+  "description": "Telegram bot for consultation booking with interactive calendar",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js",
+    "migrate": "node src/database/migrate.js",
+    "init-db": "node scripts/init-db.js"
+  },
+  "keywords": ["telegram", "bot", "consultation", "calendar"],
+  "author": "Vasilij",
+  "license": "MIT",
+  "dependencies": {
+    "node-telegram-bot-api": "^0.64.0",
+    "pg": "^8.11.3",
+    "dotenv": "^16.3.1",
+    "moment": "^2.29.4",
+    "moment-timezone": "^0.5.43",
+    "uuid": "^9.0.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+} 
