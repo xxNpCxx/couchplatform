@@ -384,14 +384,30 @@ ${userState.notes ? `📝 Комментарий: ${userState.notes}` : ''}
 
         try {
             const settings = await calendarService.getAdminSettings();
-            await calendarService.updateAdminSettings({
+            const result = await calendarService.updateAdminSettings({
                 ...settings,
                 working_hours_start: startHour,
                 working_hours_end: endHour
             });
 
-            await this.bot.sendMessage(chatId, 
-                `✅ Рабочие часы обновлены: ${startHour}:00 - ${endHour}:00`);
+            // Получаем результат обновления слотов
+            const slotsUpdate = await calendarService.updateExistingSlotsForWorkingHours(startHour, endHour);
+
+            let message = `✅ Рабочие часы обновлены: ${startHour}:00 - ${endHour}:00\n\n`;
+            
+            if (slotsUpdate.removedCount > 0) {
+                message += `🗑️ Удалено слотов вне рабочих часов: ${slotsUpdate.removedCount}\n`;
+            }
+            
+            if (slotsUpdate.updatedCount > 0) {
+                message += `🚫 Сделано недоступными слотов (есть записи): ${slotsUpdate.updatedCount}\n`;
+            }
+            
+            if (slotsUpdate.removedCount === 0 && slotsUpdate.updatedCount === 0) {
+                message += `📅 Все существующие слоты соответствуют новым рабочим часам`;
+            }
+
+            await this.bot.sendMessage(chatId, message);
             
         } catch (error) {
             console.error('Error updating working hours:', error);

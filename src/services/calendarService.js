@@ -28,6 +28,8 @@ class CalendarService {
     async updateAdminSettings(settings) {
         try {
             const { working_hours_start, working_hours_end, consultation_duration, timezone } = settings;
+            
+            // Обновляем настройки
             const result = await db.query(`
                 UPDATE ${this.tablePrefix}admin_settings 
                 SET working_hours_start = $1, working_hours_end = $2, 
@@ -35,6 +37,9 @@ class CalendarService {
                 WHERE id = (SELECT id FROM ${this.tablePrefix}admin_settings ORDER BY id DESC LIMIT 1)
                 RETURNING *
             `, [working_hours_start, working_hours_end, consultation_duration, timezone]);
+            
+            // Обновляем существующие слоты согласно новым рабочим часам
+            await this.updateExistingSlotsForWorkingHours(working_hours_start, working_hours_end);
             
             return result.rows[0];
         } catch (error) {
@@ -268,16 +273,74 @@ class CalendarService {
         }
     }
 
-    // Получение слота по ID
+        // Получение слота по ID
     async getSlotById(slotId) {
         try {
             const result = await db.query(`
                 SELECT * FROM ${this.tablePrefix}available_slots WHERE id = $1
             `, [slotId]);
-
+            
             return result.rows[0];
         } catch (error) {
             console.error('Error getting slot by ID:', error);
+            throw error;
+        }
+    }
+
+    // Обновление существующих слотов согласно новым рабочим часам
+    async updateExistingSlotsForWorkingHours(workingHoursStart, workingHoursEnd) {
+        try {
+            console.log(`🔄 Обновление слотов для рабочих часов: ${workingHoursStart}:00 - ${workingHoursEnd}:00`);
+            
+            // Получаем все слоты в будущем
+            const futureSlots = await db.query(`
+                SELECT * FROM ${this.tablePrefix}available_slots 
+                WHERE date >= CURRENT_DATE 
+                ORDER BY date, start_time
+            `);
+            
+            let updatedCount = 0;
+            let removedCount = 0;
+            
+            for (const slot of futureSlots.rows) {
+                const startHour = parseInt(slot.start_time.split(':')[0]);
+                const endHour = parseInt(slot.end_time.split(':')[0]);
+                
+                // Проверяем, попадает ли слот в рабочие часы
+                const isInWorkingHours = startHour >= workingHoursStart && endHour <= workingHoursEnd;
+                
+                if (!isInWorkingHours) {
+                    // Проверяем, есть ли активные записи на этот слот
+                    const hasBookings = await db.query(`
+                        SELECT COUNT(*) as count FROM ${this.tablePrefix}consultations 
+                        WHERE slot_id = $1 AND status = 'confirmed'
+                    `, [slot.id]);
+                    
+                    if (parseInt(hasBookings.rows[0].count) === 0) {
+                        // Удаляем слот, если на него нет записей
+                        await db.query(`
+                            DELETE FROM ${this.tablePrefix}available_slots WHERE id = $1
+                        `, [slot.id]);
+                        removedCount++;
+                        console.log(`🗑️ Удален слот вне рабочих часов: ${slot.date} ${slot.start_time}-${slot.end_time}`);
+                    } else {
+                        // Делаем слот недоступным, если есть записи
+                        await db.query(`
+                            UPDATE ${this.tablePrefix}available_slots 
+                            SET is_available = false 
+                            WHERE id = $1
+                        `, [slot.id]);
+                        updatedCount++;
+                        console.log(`🚫 Слот сделан недоступным (есть записи): ${slot.date} ${slot.start_time}-${slot.end_time}`);
+                    }
+                }
+            }
+            
+            console.log(`✅ Обновление завершено: удалено ${removedCount} слотов, сделано недоступными ${updatedCount} слотов`);
+            
+            return { removedCount, updatedCount };
+        } catch (error) {
+            console.error('Error updating existing slots for working hours:', error);
             throw error;
         }
     }
