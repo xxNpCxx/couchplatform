@@ -115,16 +115,29 @@ class MessageHandler {
         const userId = msg.from.id;
         const text = msg.text;
 
+        console.log('📨 Обработка текстового сообщения:', {
+            userId,
+            hasContact: !!msg.contact,
+            text: text?.substring(0, 50),
+            allUserStates: Array.from(this.userStates.keys())
+        });
+
         // Проверяем состояние пользователя ПЕРВЫМ
         const userState = this.userStates.get(userId);
         
+        console.log('🔍 Найденное состояние:', userState);
+        
         if (userState) {
+            console.log('✅ Состояние найдено, переходим к обработке');
             await this.handleUserState(msg, userState);
             return;
         }
 
+        console.log('❌ Состояние не найдено');
+
         // Проверяем, есть ли контакт в сообщении (только если нет состояния)
         if (msg.contact) {
+            console.log('📱 Контакт без состояния - отклоняем');
             await this.bot.sendMessage(chatId, '❌ Контакт можно отправить только при записи на консультацию.');
             return;
         }
