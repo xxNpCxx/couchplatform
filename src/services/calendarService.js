@@ -5,12 +5,13 @@ class CalendarService {
     constructor() {
         this.timezone = process.env.TIMEZONE || 'Europe/Moscow';
         this.consultationDuration = parseInt(process.env.CONSULTATION_DURATION_MINUTES) || 60;
+        this.tablePrefix = process.env.TABLE_PREFIX || 'consultation_';
     }
 
     // Получение настроек администратора
     async getAdminSettings() {
         try {
-            const result = await db.query('SELECT * FROM admin_settings ORDER BY id DESC LIMIT 1');
+            const result = await db.query(`SELECT * FROM ${this.tablePrefix}admin_settings ORDER BY id DESC LIMIT 1`);
             return result.rows[0] || {
                 working_hours_start: 9,
                 working_hours_end: 18,
@@ -28,10 +29,10 @@ class CalendarService {
         try {
             const { working_hours_start, working_hours_end, consultation_duration, timezone } = settings;
             const result = await db.query(`
-                UPDATE admin_settings 
+                UPDATE ${this.tablePrefix}admin_settings 
                 SET working_hours_start = $1, working_hours_end = $2, 
                     consultation_duration = $3, timezone = $4, updated_at = CURRENT_TIMESTAMP
-                WHERE id = (SELECT id FROM admin_settings ORDER BY id DESC LIMIT 1)
+                WHERE id = (SELECT id FROM ${this.tablePrefix}admin_settings ORDER BY id DESC LIMIT 1)
                 RETURNING *
             `, [working_hours_start, working_hours_end, consultation_duration, timezone]);
             
@@ -84,7 +85,7 @@ class CalendarService {
 
             for (const slot of slots) {
                 const result = await db.query(`
-                    INSERT INTO available_slots (date, start_time, end_time)
+                    INSERT INTO ${this.tablePrefix}available_slots (date, start_time, end_time)
                     VALUES ($1, $2, $3)
                     ON CONFLICT (date, start_time) DO NOTHING
                     RETURNING *
@@ -112,8 +113,8 @@ class CalendarService {
                 SELECT 
                     id, date, start_time, end_time, is_available,
                     CASE WHEN c.id IS NOT NULL THEN false ELSE is_available END as is_booked
-                FROM available_slots s
-                LEFT JOIN consultations c ON s.id = c.slot_id AND c.status = 'confirmed'
+                FROM ${this.tablePrefix}available_slots s
+                LEFT JOIN ${this.tablePrefix}consultations c ON s.id = c.slot_id AND c.status = 'confirmed'
                 WHERE date >= $1 AND date <= $2
                 ORDER BY date, start_time
             `, [startDate.format('YYYY-MM-DD'), endDate.format('YYYY-MM-DD')]);
@@ -132,8 +133,8 @@ class CalendarService {
                 SELECT 
                     id, date, start_time, end_time, is_available,
                     CASE WHEN c.id IS NOT NULL THEN false ELSE is_available END as is_booked
-                FROM available_slots s
-                LEFT JOIN consultations c ON s.id = c.slot_id AND c.status = 'confirmed'
+                FROM ${this.tablePrefix}available_slots s
+                LEFT JOIN ${this.tablePrefix}consultations c ON s.id = c.slot_id AND c.status = 'confirmed'
                 WHERE date = $1 AND is_available = true
                 ORDER BY start_time
             `, [date]);
@@ -156,8 +157,8 @@ class CalendarService {
                 // Проверяем, что слот доступен
                 const slotCheck = await client.query(`
                     SELECT s.*, CASE WHEN c.id IS NOT NULL THEN false ELSE s.is_available END as is_booked
-                    FROM available_slots s
-                    LEFT JOIN consultations c ON s.id = c.slot_id AND c.status = 'confirmed'
+                    FROM ${this.tablePrefix}available_slots s
+                    LEFT JOIN ${this.tablePrefix}consultations c ON s.id = c.slot_id AND c.status = 'confirmed'
                     WHERE s.id = $1
                 `, [slotId]);
 
@@ -167,7 +168,7 @@ class CalendarService {
 
                 // Создаем запись на консультацию
                 const consultation = await client.query(`
-                    INSERT INTO consultations (slot_id, user_id, user_name, user_phone, notes)
+                    INSERT INTO ${this.tablePrefix}consultations (slot_id, user_id, user_name, user_phone, notes)
                     VALUES ($1, $2, $3, $4, $5)
                     RETURNING *
                 `, [slotId, userId, userName, userPhone, notes]);
@@ -190,7 +191,7 @@ class CalendarService {
     async cancelBooking(consultationId, userId) {
         try {
             const result = await db.query(`
-                UPDATE consultations 
+                UPDATE ${this.tablePrefix}consultations 
                 SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
                 WHERE id = $1 AND user_id = $2
                 RETURNING *
@@ -210,8 +211,8 @@ class CalendarService {
                 SELECT 
                     c.id, c.user_name, c.user_phone, c.status, c.notes, c.created_at,
                     s.date, s.start_time, s.end_time
-                FROM consultations c
-                JOIN available_slots s ON c.slot_id = s.id
+                FROM ${this.tablePrefix}consultations c
+                JOIN ${this.tablePrefix}available_slots s ON c.slot_id = s.id
                 WHERE c.user_id = $1 AND c.status = 'confirmed'
                 ORDER BY s.date, s.start_time
             `, [userId]);
@@ -230,8 +231,8 @@ class CalendarService {
                 SELECT 
                     c.id, c.user_id, c.user_name, c.user_phone, c.status, c.notes, c.created_at,
                     s.date, s.start_time, s.end_time
-                FROM consultations c
-                JOIN available_slots s ON c.slot_id = s.id
+                FROM ${this.tablePrefix}consultations c
+                JOIN ${this.tablePrefix}available_slots s ON c.slot_id = s.id
                 ORDER BY s.date DESC, s.start_time DESC
             `);
 
@@ -246,7 +247,7 @@ class CalendarService {
     async removeSlot(slotId) {
         try {
             const result = await db.query(`
-                UPDATE available_slots 
+                UPDATE ${this.tablePrefix}available_slots 
                 SET is_available = false, updated_at = CURRENT_TIMESTAMP
                 WHERE id = $1
                 RETURNING *
@@ -263,7 +264,7 @@ class CalendarService {
     async getSlotById(slotId) {
         try {
             const result = await db.query(`
-                SELECT * FROM available_slots WHERE id = $1
+                SELECT * FROM ${this.tablePrefix}available_slots WHERE id = $1
             `, [slotId]);
 
             return result.rows[0];

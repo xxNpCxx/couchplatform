@@ -14,9 +14,10 @@ async function initializeDatabase() {
 
         // Добавляем тестовые слоты на ближайшие дни
         const timezone = process.env.TIMEZONE || 'Europe/Moscow';
+        const tablePrefix = process.env.TABLE_PREFIX || 'consultation_';
         const today = moment.tz(timezone);
         
-        console.log('📅 Добавление тестовых слотов...');
+        console.log(`📅 Добавление тестовых слотов (префикс таблиц: ${tablePrefix})...`);
         
         // Добавляем слоты на ближайшие 7 дней
         for (let i = 0; i < 7; i++) {

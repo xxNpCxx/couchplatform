@@ -20,6 +20,7 @@ cp env.example .env
 TELEGRAM_BOT_TOKEN=твой_токен_бота
 ADMIN_USER_ID=твой_telegram_id
 DATABASE_URL=postgresql://user:pass@host:port/db
+TABLE_PREFIX=consultation_
 ```
 
 ### 3. Установи зависимости

@@ -3,6 +3,7 @@ const TelegramBot = require('node-telegram-bot-api');
 const MessageHandler = require('./handlers/messageHandler');
 const CallbackHandler = require('./handlers/callbackHandler');
 const db = require('./database/connection');
+const { createTables } = require('./database/migrate');
 
 class ConsultationBot {
     constructor() {
@@ -19,6 +20,10 @@ class ConsultationBot {
             if (!process.env.TELEGRAM_BOT_TOKEN) {
                 throw new Error('TELEGRAM_BOT_TOKEN не установлен в переменных окружения');
             }
+
+            // Проверяем и создаем таблицы базы данных
+            console.log('🗄️ Проверка базы данных...');
+            await this.checkAndCreateTables();
 
             // Создаем экземпляр бота
             this.bot = new TelegramBot(process.env.TELEGRAM_BOT_TOKEN, {
@@ -40,6 +45,33 @@ class ConsultationBot {
 
         } catch (error) {
             console.error('❌ Ошибка инициализации бота:', error);
+            throw error;
+        }
+    }
+
+    // Проверка и создание таблиц базы данных
+    async checkAndCreateTables() {
+        try {
+            const tablePrefix = process.env.TABLE_PREFIX || 'consultation_';
+            
+            // Проверяем существование таблиц
+            const checkResult = await db.query(`
+                SELECT EXISTS (
+                    SELECT FROM information_schema.tables 
+                    WHERE table_schema = 'public' 
+                    AND table_name = $1
+                ) as exists
+            `, [`${tablePrefix}admin_settings`]);
+
+            if (!checkResult.rows[0].exists) {
+                console.log('📋 Таблицы не найдены, создаем...');
+                await createTables();
+                console.log('✅ Таблицы созданы успешно');
+            } else {
+                console.log('✅ Таблицы уже существуют');
+            }
+        } catch (error) {
+            console.error('❌ Ошибка проверки/создания таблиц:', error);
             throw error;
         }
     }

@@ -65,6 +65,9 @@ TIMEZONE=Europe/Moscow
 CONSULTATION_DURATION_MINUTES=60
 WORKING_HOURS_START=9
 WORKING_HOURS_END=18
+
+# Database Table Prefix (для изоляции таблиц на одном сервере)
+TABLE_PREFIX=consultation_
 ```
 
 ### 5. Создание таблиц базы данных
@@ -122,11 +125,16 @@ src/
 
 ## 🗄️ Структура базы данных
 
-### Таблицы:
+### Таблицы (с префиксом TABLE_PREFIX):
 
-1. **available_slots** - доступные временные слоты
-2. **consultations** - записи на консультации
-3. **admin_settings** - настройки администратора
+1. **{prefix}available_slots** - доступные временные слоты
+2. **{prefix}consultations** - записи на консультации
+3. **{prefix}admin_settings** - настройки администратора
+
+### Префикс таблиц:
+- По умолчанию: `consultation_`
+- Настраивается через переменную `TABLE_PREFIX`
+- Позволяет изолировать таблицы на одном сервере БД
 
 ## 🔧 Команды бота
 
