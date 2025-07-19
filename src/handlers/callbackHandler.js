@@ -27,7 +27,7 @@ class CallbackHandler {
             } else if (data.startsWith('slot_')) {
                 await this.handleSlotSelection(chatId, userId, data, callbackQuery);
             } else if (data.startsWith('confirm_booking_')) {
-                await this.handleBookingConfirmation(chatId, userId, data);
+                await this.handleBookingConfirmation(chatId, userId, data, callbackQuery);
             } else if (data.startsWith('cancel_booking_')) {
                 await this.handleBookingCancellation(chatId, userId, data);
             } else if (data.startsWith('admin_')) {
@@ -152,7 +152,7 @@ class CallbackHandler {
     }
 
     // Обработка подтверждения бронирования
-    async handleBookingConfirmation(chatId, userId, data) {
+    async handleBookingConfirmation(chatId, userId, data, callbackQuery) {
         const slotId = data.replace('confirm_booking_', '');
         
         console.log('✅ Подтверждение бронирования:', {
@@ -160,6 +160,13 @@ class CallbackHandler {
             slotId,
             data
         });
+        
+        // Проверяем, не установлено ли уже состояние
+        const existingState = this.messageHandler.getUserState(userId);
+        if (existingState && existingState.type === 'waiting_contact') {
+            console.log('⚠️ Состояние уже установлено, игнорируем повторное нажатие');
+            return;
+        }
         
         // Устанавливаем состояние пользователя для сбора данных
         this.messageHandler.setUserState(userId, {
@@ -180,6 +187,11 @@ class CallbackHandler {
             resize_keyboard: true,
             one_time_keyboard: true
         };
+
+        // Сначала отвечаем на callback_query чтобы убрать "часики"
+        await this.bot.answerCallbackQuery(callbackQuery.id, {
+            text: '📱 Отправь свой контакт'
+        });
 
         await this.bot.sendMessage(chatId, 
             '👤 Для завершения записи нужно получить твои данные.\n\nНажми кнопку ниже, чтобы автоматически отправить имя и номер телефона:', {

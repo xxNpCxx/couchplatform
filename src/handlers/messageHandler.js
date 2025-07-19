@@ -227,6 +227,12 @@ class MessageHandler {
             return;
         }
 
+        // Проверяем, не обработан ли уже контакт
+        if (userState.contactProcessed) {
+            console.log('⚠️ Контакт уже обработан, игнорируем дублирование');
+            return;
+        }
+
         console.log('✅ Контакт валиден, сохраняем данные');
         userState.userName = msg.contact.first_name || 'Пользователь';
         if (msg.contact.last_name) {
@@ -234,6 +240,7 @@ class MessageHandler {
         }
         userState.userPhone = msg.contact.phone_number;
         userState.type = 'waiting_notes';
+        userState.contactProcessed = true; // Отмечаем что контакт обработан
         this.userStates.set(userId, userState);
 
         console.log('📝 Переходим к вводу комментария');
