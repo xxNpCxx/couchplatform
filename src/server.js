@@ -225,4 +225,4 @@ class WebhookServer {
     }
 }
 
-module.exports = HealthServer; 
+module.exports = WebhookServer; 
