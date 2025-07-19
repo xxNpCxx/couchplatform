@@ -32,13 +32,16 @@ class MessageHandler {
         const inlineKeyboard = calendarKeyboard.generateMainInlineKeyboard();
         const replyKeyboard = calendarKeyboard.generateMainReplyKeyboard();
 
+        // Сначала отправляем inline клавиатуру
         await this.bot.sendMessage(chatId, welcomeText, {
             reply_markup: {
-                inline_keyboard: inlineKeyboard,
-                keyboard: replyKeyboard.keyboard,
-                resize_keyboard: replyKeyboard.resize_keyboard,
-                one_time_keyboard: replyKeyboard.one_time_keyboard
+                inline_keyboard: inlineKeyboard
             }
+        });
+
+        // Затем отправляем reply клавиатуру
+        await this.bot.sendMessage(chatId, 'Используй кнопку "🏠 Главное меню" для возврата:', {
+            reply_markup: replyKeyboard
         });
     }
 
@@ -339,13 +342,16 @@ ${userState.notes ? `📝 Комментарий: ${userState.notes}` : ''}
         const inlineKeyboard = calendarKeyboard.generateMainInlineKeyboard();
         const replyKeyboard = calendarKeyboard.generateMainReplyKeyboard();
 
+        // Сначала отправляем inline клавиатуру
         await this.bot.sendMessage(chatId, menuText, {
             reply_markup: {
-                inline_keyboard: inlineKeyboard,
-                keyboard: replyKeyboard.keyboard,
-                resize_keyboard: replyKeyboard.resize_keyboard,
-                one_time_keyboard: replyKeyboard.one_time_keyboard
+                inline_keyboard: inlineKeyboard
             }
+        });
+
+        // Затем отправляем reply клавиатуру
+        await this.bot.sendMessage(chatId, 'Используй кнопку "🏠 Главное меню" для возврата:', {
+            reply_markup: replyKeyboard
         });
     }
 
