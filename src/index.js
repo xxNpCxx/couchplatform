@@ -219,8 +219,8 @@ class ConsultationBot {
                 console.log('✅ Файл блокировки удален');
             }
 
-            // Удаляем webhook
-            if (this.bot) {
+            // Удаляем webhook (если метод существует)
+            if (this.bot && this.bot.deleteWebhook) {
                 try {
                     await this.bot.deleteWebhook();
                     console.log('✅ Webhook удален');

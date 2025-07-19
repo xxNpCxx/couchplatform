@@ -152,10 +152,7 @@ class WebhookServer {
             
             console.log(`🔗 Настройка webhook: ${webhookUrl}`);
             
-            // Удаляем старый webhook если есть
-            await this.bot.deleteWebhook();
-            
-            // Устанавливаем новый webhook
+            // Устанавливаем webhook
             const result = await this.bot.setWebhook(webhookUrl, {
                 max_connections: 40,
                 allowed_updates: ['message', 'callback_query']
@@ -163,17 +160,7 @@ class WebhookServer {
             
             if (result) {
                 console.log('✅ Webhook успешно настроен');
-                
-                // Получаем информацию о webhook
-                const webhookInfo = await this.bot.getWebhookInfo();
-                console.log('📋 Webhook info:', {
-                    url: webhookInfo.url,
-                    has_custom_certificate: webhookInfo.has_custom_certificate,
-                    pending_update_count: webhookInfo.pending_update_count,
-                    max_connections: webhookInfo.max_connections,
-                    last_error_date: webhookInfo.last_error_date,
-                    last_error_message: webhookInfo.last_error_message
-                });
+                console.log(`📋 Webhook URL: ${webhookUrl}`);
             } else {
                 console.error('❌ Не удалось настроить webhook');
             }
