@@ -1,7 +1,53 @@
 #!/usr/bin/env node
 
-const TelegramBot = require('node-telegram-bot-api');
+const https = require('https');
 const config = require('../src/config/production');
+
+/**
+ * Выполнение HTTP запроса к Telegram API
+ */
+function makeTelegramRequest(method, params = {}) {
+    return new Promise((resolve, reject) => {
+        const url = `https://api.telegram.org/bot${config.TELEGRAM_BOT_TOKEN}/${method}`;
+        const postData = JSON.stringify(params);
+        
+        const options = {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Content-Length': Buffer.byteLength(postData)
+            }
+        };
+        
+        const req = https.request(url, options, (res) => {
+            let data = '';
+            
+            res.on('data', (chunk) => {
+                data += chunk;
+            });
+            
+            res.on('end', () => {
+                try {
+                    const response = JSON.parse(data);
+                    if (response.ok) {
+                        resolve(response.result);
+                    } else {
+                        reject(new Error(`Telegram API Error: ${response.description}`));
+                    }
+                } catch (error) {
+                    reject(new Error(`Failed to parse response: ${error.message}`));
+                }
+            });
+        });
+        
+        req.on('error', (error) => {
+            reject(new Error(`Request failed: ${error.message}`));
+        });
+        
+        req.write(postData);
+        req.end();
+    });
+}
 
 /**
  * Скрипт для настройки webhook в Telegram API
@@ -22,11 +68,8 @@ async function setupWebhook() {
         console.log(`🤖 Токен бота: ${config.TELEGRAM_BOT_TOKEN.substring(0, 10)}...`);
         console.log(`🌐 Webhook URL: ${config.WEBHOOK_URL}`);
         
-        // Создаем экземпляр бота
-        const bot = new TelegramBot(config.TELEGRAM_BOT_TOKEN);
-        
         // Получаем информацию о боте
-        const botInfo = await bot.getMe();
+        const botInfo = await makeTelegramRequest('getMe');
         console.log(`📋 Информация о боте:`);
         console.log(`   Имя: ${botInfo.first_name}`);
         console.log(`   Username: @${botInfo.username}`);
@@ -36,13 +79,16 @@ async function setupWebhook() {
         const webhookUrl = `${config.WEBHOOK_URL}/webhook`;
         console.log(`🔗 Настраиваем webhook: ${webhookUrl}`);
         
-        const result = await bot.setWebhook(webhookUrl);
+        const result = await makeTelegramRequest('setWebhook', {
+            url: webhookUrl,
+            max_connections: 100
+        });
         
         if (result) {
             console.log('✅ Webhook успешно настроен!');
             
             // Проверяем настройки webhook
-            const webhookInfo = await bot.getWebhookInfo();
+            const webhookInfo = await makeTelegramRequest('getWebhookInfo');
             console.log(`📊 Информация о webhook:`);
             console.log(`   URL: ${webhookInfo.url}`);
             console.log(`   Has custom certificate: ${webhookInfo.has_custom_certificate}`);
@@ -64,10 +110,6 @@ async function setupWebhook() {
         
     } catch (error) {
         console.error('❌ Ошибка настройки webhook:', error.message);
-        
-        if (error.response) {
-            console.error('📋 Детали ошибки:', error.response.data);
-        }
         
         console.log('\n💡 Возможные причины ошибки:');
         console.log('1. Неверный токен бота');
@@ -91,8 +133,7 @@ async function deleteWebhook() {
             throw new Error('TELEGRAM_BOT_TOKEN не установлен');
         }
         
-        const bot = new TelegramBot(config.TELEGRAM_BOT_TOKEN);
-        const result = await bot.deleteWebhook();
+        const result = await makeTelegramRequest('deleteWebhook');
         
         if (result) {
             console.log('✅ Webhook успешно удален!');
@@ -118,8 +159,7 @@ async function checkWebhook() {
             throw new Error('TELEGRAM_BOT_TOKEN не установлен');
         }
         
-        const bot = new TelegramBot(config.TELEGRAM_BOT_TOKEN);
-        const webhookInfo = await bot.getWebhookInfo();
+        const webhookInfo = await makeTelegramRequest('getWebhookInfo');
         
         console.log(`📊 Статус webhook:`);
         console.log(`   URL: ${webhookInfo.url || 'Не настроен'}`);

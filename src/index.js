@@ -261,6 +261,17 @@ class ConsultationBot {
         }
     }
 
+    // Обработка webhook обновлений
+    async handleUpdate(update) {
+        try {
+            // Передаем обновление в экземпляр бота для обработки
+            await this.bot.handleUpdate(update);
+        } catch (error) {
+            console.error('❌ Ошибка обработки webhook обновления:', error);
+            throw error;
+        }
+    }
+
     // Проверка состояния бота
     isBotRunning() {
         return this.isRunning;
