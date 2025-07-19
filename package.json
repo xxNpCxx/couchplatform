@@ -1,6 +1,6 @@
 {
   "name": "consultation-bot",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Telegram bot for consultation booking with interactive calendar",
   "main": "src/index.js",
   "scripts": {
@@ -8,7 +8,12 @@
     "dev": "nodemon src/index.js",
     "migrate": "node src/database/migrate.js",
     "init-db": "node scripts/init-db.js",
-    "test-db": "node scripts/test-db.js"
+    "test-db": "node scripts/test-db.js",
+    "version:patch": "npm version patch && npm run update-version-files",
+    "version:minor": "npm version minor && npm run update-version-files",
+    "version:major": "npm version major && npm run update-version-files",
+    "update-version-files": "node scripts/update-version.js",
+    "release": "npm run test-db && npm run version:minor && git push origin main --tags"
   },
   "keywords": [
     "telegram",

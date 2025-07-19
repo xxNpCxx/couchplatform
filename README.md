@@ -237,6 +237,36 @@ node -c src/index.js
 npm run test-db
 ```
 
+## 📦 Версионность
+
+Проект следует [Semantic Versioning](https://semver.org/lang/ru/) (SemVer).
+
+### Текущая версия: 1.1.0
+
+### Команды для версионности:
+
+```bash
+# Обновление patch версии (1.1.0 → 1.1.1)
+npm run version:patch
+
+# Обновление minor версии (1.1.0 → 1.2.0)
+npm run version:minor
+
+# Обновление major версии (1.1.0 → 2.0.0)
+npm run version:major
+
+# Полный релиз (тест + обновление версии + пуш тегов)
+npm run release
+```
+
+### Файлы версионности:
+- `package.json` - основная версия
+- `src/server.js` - версия в API
+- `CHANGELOG.md` - история изменений
+- `VERSIONING.md` - правила версионности
+
+Подробные правила версионности смотрите в [VERSIONING.md](VERSIONING.md).
+
 ## 🔍 Диагностика проблем
 
 ### Проверка базы данных:
