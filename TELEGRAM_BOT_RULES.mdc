@@ -56,6 +56,34 @@
 - Check error handling scenarios
 - Validate update processing logic
 
+### 9. DUPLICATE PREVENTION STRATEGIES
+- ALWAYS implement state management to prevent duplicate processing
+- Check existing user state before setting new state
+- Use flags to mark processed actions (e.g., `contactProcessed: true`)
+- Implement idempotency for all user actions
+- Log all state changes for debugging
+
+### 10. UX RESPONSIVENESS
+- ALWAYS answer callback_query immediately to remove loading indicator
+- Provide immediate feedback for user actions
+- Use `bot.answerCallbackQuery()` with meaningful text
+- Implement timeout handling for long operations
+- Show progress indicators for multi-step processes
+
+### 11. CONTACT REQUEST HANDLING
+- Contact requests send regular messages, NOT callback_queries
+- Always validate contact ownership (contact.user_id === message.from.id)
+- Implement duplicate contact detection
+- Remove contact keyboard after successful processing
+- Handle contact validation errors gracefully
+
+### 12. STATE MANAGEMENT BEST PRACTICES
+- Use Map or database for user state storage
+- Clear states after process completion
+- Implement state timeout mechanisms
+- Validate state before processing actions
+- Log state transitions for debugging
+
 ## FORBIDDEN PATTERNS
 
 ```javascript
@@ -78,6 +106,32 @@ app.post('/webhook', (req, res) => {
     // No error handling
     res.json({ ok: true });
 });
+
+// ❌ NEVER DO - No duplicate prevention
+async handleBookingConfirmation(chatId, userId, data) {
+    // No state check - allows duplicate processing
+    this.messageHandler.setUserState(userId, { type: 'waiting_contact' });
+}
+
+// ❌ NEVER DO - No immediate callback response
+async handleCallback(callbackQuery) {
+    // No answerCallbackQuery - user sees loading forever
+    await this.processCallback(callbackQuery);
+}
+
+// ❌ NEVER DO - No contact validation
+async handleContact(msg) {
+    // No ownership check - security risk
+    const contact = msg.contact;
+    // Process without validation
+}
+
+// ❌ NEVER DO - No state cleanup
+async handleContact(msg) {
+    // Process contact but don't mark as processed
+    userState.contact = msg.contact;
+    // Missing: userState.contactProcessed = true;
+}
 ```
 
 ## REQUIRED PATTERNS
@@ -117,6 +171,81 @@ await bot.sendMessage(chatId, text, {
 await bot.sendMessage(chatId, 'Choose action:', {
     reply_markup: { inline_keyboard: [...] }
 });
+
+// ✅ ALWAYS DO - Duplicate prevention with state check
+async handleBookingConfirmation(chatId, userId, data, callbackQuery) {
+    // Check existing state first
+    const existingState = this.messageHandler.getUserState(userId);
+    if (existingState && existingState.type === 'waiting_contact') {
+        console.log('⚠️ State already set, ignoring duplicate');
+        return;
+    }
+    
+    // Set new state
+    this.messageHandler.setUserState(userId, {
+        type: 'waiting_contact',
+        slotId: slotId
+    });
+}
+
+// ✅ ALWAYS DO - Immediate callback response
+async handleCallback(callbackQuery) {
+    try {
+        // Answer immediately to remove loading indicator
+        await this.bot.answerCallbackQuery(callbackQuery.id, {
+            text: 'Processing...'
+        });
+        
+        // Process the callback
+        await this.processCallback(callbackQuery);
+    } catch (error) {
+        console.error('Callback error:', error);
+    }
+}
+
+// ✅ ALWAYS DO - Contact validation and duplicate prevention
+async handleContact(msg) {
+    const userId = msg.from.id;
+    const userState = this.userStates.get(userId);
+    
+    // Validate contact ownership
+    if (msg.contact.user_id !== userId) {
+        await this.bot.sendMessage(chatId, '❌ Only your own contact allowed');
+        return;
+    }
+    
+    // Prevent duplicate processing
+    if (userState.contactProcessed) {
+        console.log('⚠️ Contact already processed');
+        return;
+    }
+    
+    // Process contact and mark as processed
+    userState.contact = msg.contact;
+    userState.contactProcessed = true;
+    this.userStates.set(userId, userState);
+}
+
+// ✅ ALWAYS DO - Comprehensive state management
+class MessageHandler {
+    constructor() {
+        this.userStates = new Map();
+    }
+    
+    setUserState(userId, state) {
+        console.log('💾 Setting state:', { userId, state });
+        this.userStates.set(userId, state);
+    }
+    
+    getUserState(userId) {
+        return this.userStates.get(userId);
+    }
+    
+    clearUserState(userId) {
+        console.log('🗑️ Clearing state for user:', userId);
+        this.userStates.delete(userId);
+    }
+}
 ```
 
 ## PRE-COMMIT CHECKLIST
@@ -133,6 +262,11 @@ Before committing Telegram bot code, verify:
 - [ ] Keyboards tested separately
 - [ ] Security measures implemented
 - [ ] Environment variables validated
+- [ ] Duplicate prevention implemented for all user actions
+- [ ] Callback queries answered immediately
+- [ ] Contact validation implemented
+- [ ] State management includes duplicate flags
+- [ ] User experience tested for responsiveness
 
 ## RESOURCES
 
@@ -144,7 +278,11 @@ Before committing Telegram bot code, verify:
 
 **ALWAYS check documentation before using any method!**
 **Better spend 5 minutes checking than 2 hours fixing production errors!**
+**ALWAYS implement duplicate prevention for better UX!**
+**ALWAYS answer callback queries immediately!**
+**ALWAYS validate user input and contact ownership!**
 description:
 globs:
 alwaysApply: false
 ---
+ 
