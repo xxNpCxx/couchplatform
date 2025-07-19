@@ -30,31 +30,44 @@
     "version:major": "npm version major && npm run update-version-files",
     "update-version-files": "node scripts/update-version.js",
     "release": "npm run test && npm run version:minor && git push origin main --tags",
-    "postinstall": "npm run migrate"
+    "postinstall": "npm run migrate",
+    "audit:fix": "npm audit fix",
+    "deps:check": "npm outdated",
+    "deps:update": "npm update",
+    "clean": "rm -rf node_modules package-lock.json && npm install"
   },
   "keywords": [
     "telegram",
     "bot",
     "consultation",
-    "calendar"
+    "calendar",
+    "booking",
+    "webhook"
   ],
   "author": "Vasilij",
   "license": "MIT",
   "dependencies": {
-    "dotenv": "^16.3.1",
-    "express": "^4.21.2",
-    "helmet": "^7.1.0",
-    "compression": "^1.7.4",
-    "moment": "^2.29.4",
-    "moment-timezone": "^0.5.43",
-    "node-telegram-bot-api": "^0.64.0",
-    "pg": "^8.11.3",
-    "uuid": "^9.0.1"
+    "compression": "1.8.1",
+    "dotenv": "16.6.1",
+    "express": "4.21.2",
+    "helmet": "7.2.0",
+    "moment-timezone": "0.5.48",
+    "node-telegram-bot-api": "0.66.0",
+    "pg": "8.16.3"
   },
   "devDependencies": {
-    "nodemon": "^3.0.2"
+    "nodemon": "3.0.2"
   },
   "engines": {
-    "node": ">=18.0.0"
-  }
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xxNpCxx/couchplatform.git"
+  },
+  "bugs": {
+    "url": "https://github.com/xxNpCxx/couchplatform/issues"
+  },
+  "homepage": "https://github.com/xxNpCxx/couchplatform#readme"
 }
