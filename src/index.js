@@ -264,8 +264,33 @@ class ConsultationBot {
     // Обработка webhook обновлений
     async handleUpdate(update) {
         try {
-            // Передаем обновление в экземпляр бота для обработки
-            await this.bot.handleUpdate(update);
+            // Логируем полученное обновление
+            console.log('📨 Получено webhook обновление:', JSON.stringify(update, null, 2));
+            
+            // Проверяем тип обновления и обрабатываем соответствующим образом
+            if (update.message) {
+                // Обрабатываем сообщение
+                const msg = update.message;
+                
+                // Проверяем команды
+                if (msg.text && msg.text.startsWith('/')) {
+                    if (msg.text === '/start') {
+                        await this.messageHandler.handleStart(msg);
+                    } else if (msg.text === '/admin') {
+                        await this.messageHandler.handleAdmin(msg);
+                    } else if (msg.text === '/help') {
+                        await this.messageHandler.handleHelp(msg);
+                    }
+                } else if (msg.text) {
+                    // Обрабатываем текстовые сообщения
+                    await this.messageHandler.handleTextMessage(msg);
+                }
+            } else if (update.callback_query) {
+                // Обрабатываем callback запросы
+                await this.callbackHandler.handleCallback(update.callback_query);
+            } else {
+                console.log('⚠️ Неизвестный тип обновления:', update);
+            }
         } catch (error) {
             console.error('❌ Ошибка обработки webhook обновления:', error);
             throw error;
