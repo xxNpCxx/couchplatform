@@ -268,7 +268,12 @@ class CallbackHandler {
                 await this.bot.sendMessage(chatId, '❌ Нельзя выбрать прошедшую дату.');
                 break;
             default:
-                console.log('Unknown callback data:', data);
+                if (data.startsWith('back_to_slots_')) {
+                    const slotId = data.replace('back_to_slots_', '');
+                    await this.handleSlotSelection(chatId, userId, `slot_${slotId}`, callbackQuery);
+                } else {
+                    console.log('Unknown callback data:', data);
+                }
                 break;
         }
     }

@@ -48,6 +48,30 @@ async handleBookingCancellation(chatId) {
 }
 ```
 
+## 🚨 КРИТИЧЕСКИ ВАЖНО: Callback Data
+
+### ❌ НЕ ДЕЛАЙ - Слишком длинный callback_data
+```javascript
+// ❌ НЕПРАВИЛЬНО - callback_data превышает 64 байта
+callback_data: `back_to_slots_${fullDateObject}` // Может быть очень длинным
+callback_data: `confirm_booking_${veryLongString}` // Может превысить лимит
+callback_data: `slot_${complexObject}` // Объект может быть большим
+```
+
+### ✅ ПРАВИЛЬНО - Короткий callback_data
+```javascript
+// ✅ ПРАВИЛЬНО - callback_data в пределах 64 байт
+callback_data: `back_to_slots_${slotId}` // slotId - это число
+callback_data: `confirm_booking_${slotId}` // slotId - это число
+callback_data: `slot_${slotId}` // slotId - это число
+```
+
+### 📏 Правила для callback_data:
+- **Максимум 64 байта** (ограничение Telegram)
+- **Используй только ID** (числа, короткие строки)
+- **НЕ передавай объекты** или длинные данные
+- **НЕ передавай полные даты** в callback_data
+
 ## 🎯 ПРАВИЛА НАВИГАЦИИ
 
 ### 1. **Автоматический возврат в меню ТОЛЬКО после:**
@@ -149,6 +173,12 @@ await bot.sendMessage(chatId, infoText);
 await showMainMenu(chatId); // Лишнее!
 ```
 
+### ❌ Ошибка 4: Слишком длинный callback_data
+```javascript
+// ❌ НЕПРАВИЛЬНО
+callback_data: `back_to_slots_${fullDateObject}` // BUTTON_DATA_INVALID
+```
+
 ## ✅ ПРАВИЛЬНЫЕ ПАТТЕРНЫ
 
 ### ✅ Паттерн 1: Просмотр информации
@@ -175,6 +205,13 @@ async handleError(chatId) {
 }
 ```
 
+### ✅ Паттерн 4: Короткий callback_data
+```javascript
+// ✅ ПРАВИЛЬНО
+callback_data: `back_to_slots_${slotId}` // slotId - число
+callback_data: `confirm_booking_${slotId}` // slotId - число
+```
+
 ## 📋 ЧЕК-ЛИСТ UX
 
 ### Перед добавлением автоматического меню:
@@ -182,6 +219,12 @@ async handleError(chatId) {
 - [ ] Пользователь явно запросил возврат в меню?
 - [ ] Это критическая ошибка системы?
 - [ ] Пользователь не может продолжить без меню?
+
+### Перед созданием callback_data:
+- [ ] callback_data не превышает 64 байта?
+- [ ] Используются только ID (числа)?
+- [ ] НЕ передаются объекты или длинные данные?
+- [ ] НЕ передаются полные даты?
 
 ### Если ответ "НЕТ" на все вопросы:
 - ❌ НЕ показывай меню автоматически
@@ -195,6 +238,8 @@ async handleError(chatId) {
 3. **Контекстная навигация важнее автоматической**
 4. **Ошибки не должны прерывать пользовательский опыт**
 5. **Информация должна быть доступна без возврата в меню**
+6. **callback_data максимум 64 байта**
+7. **Используй только ID в callback_data**
 
 ---
 

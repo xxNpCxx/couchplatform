@@ -197,7 +197,7 @@ class CalendarKeyboard {
             }],
             [{
                 text: '🔙 Назад к времени',
-                callback_data: `back_to_slots_${date}`
+                callback_data: `back_to_slots_${slotId}`
             }]
         ];
     }
