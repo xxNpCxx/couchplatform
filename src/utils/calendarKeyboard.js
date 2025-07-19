@@ -147,8 +147,19 @@ class CalendarKeyboard {
         // Заголовок с датой
         const dateMoment = moment.tz(date, this.timezone);
         const dateText = this.formatRussianDate(date);
+        
+        // Вычисляем длительность из первого слота
+        let durationText = '';
+        if (slots.length > 0) {
+            const firstSlot = slots[0];
+            const startTime = moment.tz(`${date} ${firstSlot.start_time}`, this.timezone);
+            const endTime = moment.tz(`${date} ${firstSlot.end_time}`, this.timezone);
+            const durationMinutes = endTime.diff(startTime, 'minutes');
+            durationText = ` (${durationMinutes} мин)`;
+        }
+        
         keyboard.push([{
-            text: `📅 ${dateText}`,
+            text: `📅 ${dateText}${durationText}`,
             callback_data: 'date_header'
         }]);
 
@@ -260,8 +271,13 @@ class CalendarKeyboard {
                 const dateText = moment.tz(booking.date, this.timezone).format('DD.MM.YYYY');
                 const timeText = `${booking.start_time} - ${booking.end_time}`;
                 
+                // Вычисляем длительность
+                const startTime = moment.tz(`${booking.date} ${booking.start_time}`, this.timezone);
+                const endTime = moment.tz(`${booking.date} ${booking.end_time}`, this.timezone);
+                const durationMinutes = endTime.diff(startTime, 'minutes');
+                
                 keyboard.push([{
-                    text: `❌ ${dateText} ${timeText}`,
+                    text: `❌ ${dateText} ${timeText} (${durationMinutes} мин)`,
                     callback_data: `cancel_booking_${booking.id}`
                 }]);
             });

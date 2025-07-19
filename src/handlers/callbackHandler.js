@@ -127,11 +127,16 @@ class CallbackHandler {
 
             const dateText = this.formatRussianDate(slot.date);
             const timeText = `${slot.start_time} - ${slot.end_time}`;
+            
+            // Вычисляем длительность
+            const startTime = moment.tz(`${slot.date} ${slot.start_time}`, this.timezone);
+            const endTime = moment.tz(`${slot.date} ${slot.end_time}`, this.timezone);
+            const durationMinutes = endTime.diff(startTime, 'minutes');
 
             const confirmationText = `📅 Подтверждение записи
 
 📅 Дата: ${dateText}
-🕐 Время: ${timeText}
+🕐 Время: ${timeText} (${durationMinutes} минут)
 
 Для завершения записи нужно ввести твои данные.`;
 
@@ -389,7 +394,13 @@ class CallbackHandler {
             bookings.forEach((booking, index) => {
                 const dateText = moment.tz(booking.date, this.timezone).format('DD.MM.YYYY');
                 const timeText = `${booking.start_time} - ${booking.end_time}`;
-                bookingsText += `${index + 1}. 📅 ${dateText} 🕐 ${timeText}\n`;
+                
+                // Вычисляем длительность
+                const startTime = moment.tz(`${booking.date} ${booking.start_time}`, this.timezone);
+                const endTime = moment.tz(`${booking.date} ${booking.end_time}`, this.timezone);
+                const durationMinutes = endTime.diff(startTime, 'minutes');
+                
+                bookingsText += `${index + 1}. 📅 ${dateText} 🕐 ${timeText} (${durationMinutes} мин)\n`;
                 if (booking.notes) {
                     bookingsText += `   📝 ${booking.notes}\n`;
                 }
@@ -430,7 +441,37 @@ class CallbackHandler {
 
     // Показать информацию
     async showInfo(chatId) {
-        const infoText = `ℹ️ Информация о консультациях
+        try {
+            const settings = await calendarService.getAdminSettings();
+            
+            const infoText = `ℹ️ Информация о консультациях
+
+📅 **Как записаться:**
+1. Выбери удобную дату в календаре
+2. Выбери подходящее время
+3. Введи свои данные
+4. Подтверди запись
+
+⏰ **Рабочие часы:**
+Будни: ${settings.working_hours_start}:00 - ${settings.working_hours_end}:00
+Выходные: по договоренности
+
+⏱️ **Длительность консультации:** ${settings.consultation_duration} минут
+
+💡 **Важно:**
+• Записи можно отменить не позднее чем за 24 часа
+• Приходи на консультацию вовремя
+• При отмене предупреди заранее
+
+🌍 **Часовой пояс:** ${this.timezone}`;
+
+            await this.bot.sendMessage(chatId, infoText, {
+                parse_mode: 'Markdown'
+            });
+        } catch (error) {
+            console.error('Error showing info:', error);
+            // Fallback к статичной информации
+            const fallbackText = `ℹ️ Информация о консультациях
 
 📅 **Как записаться:**
 1. Выбери удобную дату в календаре
@@ -442,9 +483,6 @@ class CallbackHandler {
 Будни: 9:00 - 18:00
 Выходные: по договоренности
 
-📞 **Контакты:**
-Для связи с администратором используй команду /admin
-
 💡 **Важно:**
 • Записи можно отменить не позднее чем за 24 часа
 • Приходи на консультацию вовремя
@@ -452,9 +490,10 @@ class CallbackHandler {
 
 🌍 **Часовой пояс:** ${this.timezone}`;
 
-        await this.bot.sendMessage(chatId, infoText, {
-            parse_mode: 'Markdown'
-        });
+            await this.bot.sendMessage(chatId, fallbackText, {
+                parse_mode: 'Markdown'
+            });
+        }
     }
 
     // Админские функции
@@ -496,10 +535,16 @@ class CallbackHandler {
             bookings.forEach((booking, index) => {
                 const dateText = moment.tz(booking.date, this.timezone).format('DD.MM.YYYY');
                 const timeText = `${booking.start_time} - ${booking.end_time}`;
+                
+                // Вычисляем длительность
+                const startTime = moment.tz(`${booking.date} ${booking.start_time}`, this.timezone);
+                const endTime = moment.tz(`${booking.date} ${booking.end_time}`, this.timezone);
+                const durationMinutes = endTime.diff(startTime, 'minutes');
+                
                 const status = booking.status === 'confirmed' ? '✅' : '❌';
                 const username = booking.username ? `@${booking.username}` : 'Без username';
                 
-                bookingsText += `${index + 1}. ${status} ${dateText} ${timeText}\n`;
+                bookingsText += `${index + 1}. ${status} ${dateText} ${timeText} (${durationMinutes} мин)\n`;
                 bookingsText += `   👤 ${booking.user_name} (${username}) 📱 ${booking.user_phone}\n`;
                 if (booking.notes) {
                     bookingsText += `   📝 ${booking.notes}\n`;
