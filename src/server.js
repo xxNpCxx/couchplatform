@@ -94,7 +94,6 @@ class WebhookServer {
         const checks = {
             server: true,
             bot: false,
-            webhook: false,
             timestamp: new Date().toISOString()
         };
 
@@ -105,17 +104,8 @@ class WebhookServer {
             checks.bot = false;
         }
 
-        // Проверка webhook
-        try {
-            const webhookInfo = await this.bot.getWebhookInfo();
-            checks.webhook = webhookInfo.url && webhookInfo.url.length > 0;
-        } catch (error) {
-            console.error('❌ Webhook health check failed:', error);
-            checks.webhook = false;
-        }
-
-        // Определяем общий статус (убрали проверку БД)
-        const isHealthy = checks.server && checks.bot && checks.webhook;
+        // Определяем общий статус
+        const isHealthy = checks.server && checks.bot;
 
         return {
             status: isHealthy ? 'healthy' : 'unhealthy',
