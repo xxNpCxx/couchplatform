@@ -5,6 +5,7 @@ const CallbackHandler = require('./handlers/callbackHandler');
 const db = require('./database/connection');
 const { createTables } = require('./database/migrate');
 const HealthServer = require('./server');
+const InstanceChecker = require('../scripts/check-instance');
 
 class ConsultationBot {
     constructor() {
@@ -12,6 +13,7 @@ class ConsultationBot {
         this.messageHandler = null;
         this.callbackHandler = null;
         this.healthServer = null;
+        this.instanceChecker = null;
         this.isRunning = false;
     }
 
@@ -23,14 +25,32 @@ class ConsultationBot {
                 throw new Error('TELEGRAM_BOT_TOKEN не установлен в переменных окружения');
             }
 
+            // Проверяем, не запущен ли уже экземпляр бота
+            console.log('🔒 Проверка экземпляра бота...');
+            this.instanceChecker = new InstanceChecker();
+            this.instanceChecker.checkAndLock();
+
             // Проверяем и создаем таблицы базы данных
             console.log('🗄️ Проверка базы данных...');
             await this.checkAndCreateTables();
 
-            // Создаем экземпляр бота
+            // Создаем экземпляр бота с дополнительными настройками
             this.bot = new TelegramBot(process.env.TELEGRAM_BOT_TOKEN, {
-                polling: true,
-                parse_mode: 'HTML'
+                polling: {
+                    interval: 300,
+                    autoStart: false,
+                    params: {
+                        timeout: 10
+                    }
+                },
+                parse_mode: 'HTML',
+                request: {
+                    timeout: 30000,
+                    keepAlive: true,
+                    keepAliveMsecs: 1000,
+                    maxSockets: 1,
+                    maxFreeSockets: 1
+                }
             });
 
             // Инициализируем обработчики
@@ -44,6 +64,9 @@ class ConsultationBot {
 
             // Запускаем HTTP сервер для health check
             await this.startHealthServer();
+
+            // Запускаем polling с обработкой ошибок
+            await this.startPolling();
 
             this.isRunning = true;
             console.log('🚀 Бот запущен и готов к работе');
@@ -154,8 +177,22 @@ class ConsultationBot {
         });
 
         // Обработка polling ошибок
-        this.bot.on('polling_error', (error) => {
-            console.error('Polling error:', error);
+        this.bot.on('polling_error', async (error) => {
+            console.error('❌ Polling error:', error);
+            
+            // Если ошибка 409 (конфликт), перезапускаем polling
+            if (error.code === 'ETELEGRAM' && error.response && error.response.statusCode === 409) {
+                console.log('🔄 Обнаружен конфликт polling. Перезапускаем...');
+                
+                try {
+                    await this.bot.stopPolling();
+                    await new Promise(resolve => setTimeout(resolve, 3000));
+                    await this.bot.startPolling();
+                    console.log('✅ Polling перезапущен успешно');
+                } catch (restartError) {
+                    console.error('❌ Не удалось перезапустить polling:', restartError);
+                }
+            }
         });
 
         // Обработка завершения работы
@@ -194,6 +231,42 @@ class ConsultationBot {
         }
     }
 
+    // Безопасный запуск polling
+    async startPolling() {
+        try {
+            console.log('🔄 Запуск polling...');
+            
+            // Останавливаем предыдущий polling если он запущен
+            if (this.bot.isPolling()) {
+                console.log('🛑 Останавливаем предыдущий polling...');
+                await this.bot.stopPolling();
+            }
+
+            // Запускаем новый polling
+            await this.bot.startPolling();
+            console.log('✅ Polling запущен успешно');
+            
+        } catch (error) {
+            console.error('❌ Ошибка запуска polling:', error);
+            
+            // Если ошибка 409 (конфликт), ждем и пробуем снова
+            if (error.code === 'ETELEGRAM' && error.response && error.response.statusCode === 409) {
+                console.log('⚠️ Обнаружен конфликт polling. Ждем 5 секунд и пробуем снова...');
+                await new Promise(resolve => setTimeout(resolve, 5000));
+                
+                try {
+                    await this.bot.startPolling();
+                    console.log('✅ Polling запущен после повторной попытки');
+                } catch (retryError) {
+                    console.error('❌ Не удалось запустить polling после повторной попытки:', retryError);
+                    throw retryError;
+                }
+            } else {
+                throw error;
+            }
+        }
+    }
+
     // Завершение работы бота
     async shutdown() {
         if (!this.isRunning) return;
@@ -202,6 +275,12 @@ class ConsultationBot {
         this.isRunning = false;
 
         try {
+            // Удаляем файл блокировки
+            if (this.instanceChecker) {
+                this.instanceChecker.removeLockFile();
+                console.log('✅ Файл блокировки удален');
+            }
+
             // Останавливаем HTTP сервер
             if (this.healthServer) {
                 await this.healthServer.stop();
