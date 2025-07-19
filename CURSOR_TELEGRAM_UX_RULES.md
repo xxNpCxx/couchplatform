@@ -1,5 +1,47 @@
 # 🎯 Cursor AI - UX Правила для Telegram ботов
 
+## 🚨 КРИТИЧЕСКИ ВАЖНО: Webhook режим
+
+### ❌ НЕ ДЕЛАЙ - Дублирование обработки
+```javascript
+// ❌ НЕПРАВИЛЬНО - Дублирование в webhook режиме
+// В setupEventHandlers() - event handlers
+this.bot.on('message', async (msg) => {
+    await this.messageHandler.handleTextMessage(msg);
+});
+
+// В handleUpdate() - webhook обработка
+if (update.message) {
+    await this.messageHandler.handleTextMessage(update.message);
+}
+// Результат: сообщение обрабатывается ДВАЖДЫ!
+```
+
+### ✅ ПРАВИЛЬНО - Одна обработка
+```javascript
+// ✅ ПРАВИЛЬНО - Только webhook обработка
+// В setupEventHandlers() - только process events
+setupEventHandlers() {
+    this.bot.on('error', (error) => {
+        console.error('Bot error:', error);
+    });
+    // НЕ добавляем обработчики сообщений!
+}
+
+// В handleUpdate() - единственная обработка
+async handleUpdate(update) {
+    if (update.message) {
+        await this.messageHandler.handleTextMessage(update.message);
+    }
+}
+```
+
+### 📏 Правила для webhook режима:
+- **ТОЛЬКО handleUpdate()** обрабатывает сообщения
+- **НЕ используй event handlers** для сообщений в webhook режиме
+- **Event handlers** только для process events (SIGINT, SIGTERM, error)
+- **Одна обработка** = одно сообщение
+
 ## 🚨 КРИТИЧЕСКИ ВАЖНО: Навигация и UX
 
 ### ❌ НЕ ДЕЛАЙ - Бесконтрольный вызов меню

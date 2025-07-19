@@ -104,66 +104,8 @@ class ConsultationBot {
         }
     }
 
-    // Настройка обработчиков событий
+    // Настройка обработчиков событий (только для process events)
     setupEventHandlers() {
-        // Обработка команды /start
-        this.bot.onText(/\/start/, async (msg) => {
-            try {
-                await this.messageHandler.handleStart(msg);
-            } catch (error) {
-                console.error('Error handling /start command:', error);
-                await this.bot.sendMessage(msg.chat.id, '❌ Произошла ошибка. Попробуй снова.');
-            }
-        });
-
-        // Обработка команды /admin
-        this.bot.onText(/\/admin/, async (msg) => {
-            try {
-                await this.messageHandler.handleAdmin(msg);
-            } catch (error) {
-                console.error('Error handling /admin command:', error);
-                await this.bot.sendMessage(msg.chat.id, '❌ Произошла ошибка. Попробуй снова.');
-            }
-        });
-
-        // Обработка команды /help
-        this.bot.onText(/\/help/, async (msg) => {
-            try {
-                await this.messageHandler.handleHelp(msg);
-            } catch (error) {
-                console.error('Error handling /help command:', error);
-                await this.bot.sendMessage(msg.chat.id, '❌ Произошла ошибка. Попробуй снова.');
-            }
-        });
-
-        // Обработка текстовых сообщений
-        this.bot.on('message', async (msg) => {
-            // Пропускаем команды (они обрабатываются отдельно)
-            if (msg.text && msg.text.startsWith('/')) {
-                return;
-            }
-
-            // Обрабатываем только текстовые сообщения
-            if (msg.text) {
-                try {
-                    await this.messageHandler.handleTextMessage(msg);
-                } catch (error) {
-                    console.error('Error handling text message:', error);
-                    await this.bot.sendMessage(msg.chat.id, '❌ Произошла ошибка. Попробуй снова.');
-                }
-            }
-        });
-
-        // Обработка callback запросов (нажатия на inline кнопки)
-        this.bot.on('callback_query', async (callbackQuery) => {
-            try {
-                await this.callbackHandler.handleCallback(callbackQuery);
-            } catch (error) {
-                console.error('Error handling callback query:', error);
-                await this.bot.sendMessage(callbackQuery.message.chat.id, '❌ Произошла ошибка. Попробуй снова.');
-            }
-        });
-
         // Обработка ошибок бота
         this.bot.on('error', (error) => {
             console.error('Bot error:', error);
