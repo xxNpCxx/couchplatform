@@ -251,11 +251,9 @@ class CallbackHandler {
                 break;
             case 'no_slots':
                 await this.bot.sendMessage(chatId, '❌ На эту дату нет доступных слотов.');
-                await this.showMainMenu(chatId);
                 break;
             case 'no_bookings':
                 await this.bot.sendMessage(chatId, '❌ У вас нет активных записей.');
-                await this.showMainMenu(chatId);
                 break;
             case 'month_limit_reached':
                 await this.bot.sendMessage(chatId, '⚠️ Достигнут лимит навигации по месяцам.');
@@ -326,7 +324,6 @@ class CallbackHandler {
             
             if (bookings.length === 0) {
                 await this.bot.sendMessage(chatId, '📋 У вас пока нет активных записей.');
-                await this.showMainMenu(chatId);
                 return;
             }
 
@@ -342,12 +339,10 @@ class CallbackHandler {
             });
 
             await this.bot.sendMessage(chatId, bookingsText);
-            await this.showMainMenu(chatId);
 
         } catch (error) {
             console.error('Error showing user bookings:', error);
             await this.bot.sendMessage(chatId, '❌ Ошибка при загрузке записей.');
-            await this.showMainMenu(chatId);
         }
     }
 
@@ -358,7 +353,6 @@ class CallbackHandler {
             
             if (bookings.length === 0) {
                 await this.bot.sendMessage(chatId, '❌ У вас нет активных записей для отмены.');
-                await this.showMainMenu(chatId);
                 return;
             }
             
@@ -373,7 +367,6 @@ class CallbackHandler {
         } catch (error) {
             console.error('Error showing cancel bookings:', error);
             await this.bot.sendMessage(chatId, '❌ Ошибка при загрузке записей.');
-            await this.showMainMenu(chatId);
         }
     }
 
@@ -404,9 +397,6 @@ class CallbackHandler {
         await this.bot.sendMessage(chatId, infoText, {
             parse_mode: 'Markdown'
         });
-        
-        // Возвращаемся в главное меню
-        await this.showMainMenu(chatId);
     }
 
     // Админские функции
