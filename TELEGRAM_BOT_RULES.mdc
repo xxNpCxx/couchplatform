@@ -27,6 +27,9 @@
 - Implement proper command handling with switch statements
 - Add comprehensive logging for debugging
 - Handle unknown update types gracefully
+- **ALWAYS check for both text AND contact in message updates**
+- **Contact messages do NOT have text field - handle them separately**
+- **Log message structure to verify all fields are processed**
 
 ### 5. ERROR HANDLING
 - Wrap all bot operations in try-catch blocks
@@ -76,6 +79,9 @@
 - Implement duplicate contact detection
 - Remove contact keyboard after successful processing
 - Handle contact validation errors gracefully
+- **Contact messages do NOT have text field - handle them in update processing**
+- **Always log message structure to verify contact field presence**
+- **Check for both text AND contact in message handlers**
 
 ### 12. STATE MANAGEMENT BEST PRACTICES
 - Use Map or database for user state storage
@@ -131,6 +137,18 @@ async handleContact(msg) {
     // Process contact but don't mark as processed
     userState.contact = msg.contact;
     // Missing: userState.contactProcessed = true;
+}
+
+// ❌ NEVER DO - Ignore contact messages
+if (msg.text) {
+    // Only handles text messages, ignores contact messages
+    await this.messageHandler.handleTextMessage(msg);
+}
+
+// ❌ NEVER DO - No message structure logging
+if (update.message) {
+    // No logging of message structure
+    await this.handleMessage(update.message);
 }
 ```
 
@@ -246,6 +264,35 @@ class MessageHandler {
         this.userStates.delete(userId);
     }
 }
+
+// ✅ ALWAYS DO - Handle both text and contact messages
+async handleUpdate(update) {
+    if (update.message) {
+        const msg = update.message;
+        
+        console.log('📨 Обработка сообщения:', {
+            hasText: !!msg.text,
+            hasContact: !!msg.contact,
+            text: msg.text?.substring(0, 50)
+        });
+        
+        if (msg.text && msg.text.startsWith('/')) {
+            // Handle commands
+        } else if (msg.text || msg.contact) {
+            // Handle BOTH text messages AND contact messages
+            await this.messageHandler.handleTextMessage(msg);
+        }
+    }
+}
+
+// ✅ ALWAYS DO - Log message structure for debugging
+console.log('📨 Обработка сообщения:', {
+    hasText: !!msg.text,
+    hasContact: !!msg.contact,
+    hasPhoto: !!msg.photo,
+    hasDocument: !!msg.document,
+    text: msg.text?.substring(0, 50)
+});
 ```
 
 ## PRE-COMMIT CHECKLIST
@@ -267,6 +314,9 @@ Before committing Telegram bot code, verify:
 - [ ] Contact validation implemented
 - [ ] State management includes duplicate flags
 - [ ] User experience tested for responsiveness
+- [ ] **Both text AND contact messages handled in update processing**
+- [ ] **Message structure logged for debugging**
+- [ ] **Contact messages validated for ownership**
 
 ## RESOURCES
 
@@ -281,6 +331,8 @@ Before committing Telegram bot code, verify:
 **ALWAYS implement duplicate prevention for better UX!**
 **ALWAYS answer callback queries immediately!**
 **ALWAYS validate user input and contact ownership!**
+**ALWAYS handle both text AND contact messages in update processing!**
+**ALWAYS log message structure to verify all fields are processed!**
 description:
 globs:
 alwaysApply: false
