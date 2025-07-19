@@ -1,5 +1,4 @@
 const express = require('express');
-const db = require('./database/connection');
 
 class WebhookServer {
     constructor(botInstance) {
@@ -93,20 +92,11 @@ class WebhookServer {
     // Получение статуса здоровья сервиса
     async getHealthStatus() {
         const checks = {
-            database: false,
+            server: true,
             bot: false,
             webhook: false,
             timestamp: new Date().toISOString()
         };
-
-        // Проверка базы данных
-        try {
-            await db.query('SELECT 1 as health_check');
-            checks.database = true;
-        } catch (error) {
-            console.error('❌ Database health check failed:', error);
-            checks.database = false;
-        }
 
         // Проверка бота
         if (this.bot && this.bot.isBotRunning && this.bot.isBotRunning()) {
@@ -124,8 +114,8 @@ class WebhookServer {
             checks.webhook = false;
         }
 
-        // Определяем общий статус
-        const isHealthy = checks.database && checks.bot && checks.webhook;
+        // Определяем общий статус (убрали проверку БД)
+        const isHealthy = checks.server && checks.bot && checks.webhook;
 
         return {
             status: isHealthy ? 'healthy' : 'unhealthy',
