@@ -237,7 +237,7 @@ class CallbackHandler {
                 await this.showCalendar(chatId);
                 break;
             case 'back_to_main':
-                await this.messageHandler.showMainMenu(chatId);
+                await this.showMainMenu(chatId);
                 break;
             case 'cancel_booking':
                 await this.messageHandler.clearUserState(userId);
@@ -262,6 +262,25 @@ class CallbackHandler {
                 console.log('Unknown callback data:', data);
                 break;
         }
+    }
+
+    // Показать главное меню
+    async showMainMenu(chatId) {
+        const menuText = `🎯 Главное меню
+
+Выбери действие:`;
+
+        const inlineKeyboard = calendarKeyboard.generateMainInlineKeyboard();
+        const replyKeyboard = calendarKeyboard.generateMainReplyKeyboard();
+
+        await this.bot.sendMessage(chatId, menuText, {
+            reply_markup: {
+                inline_keyboard: inlineKeyboard,
+                keyboard: replyKeyboard.keyboard,
+                resize_keyboard: replyKeyboard.resize_keyboard,
+                one_time_keyboard: replyKeyboard.one_time_keyboard
+            }
+        });
     }
 
     // Показать календарь

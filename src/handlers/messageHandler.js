@@ -29,11 +29,15 @@ class MessageHandler {
 
 Нажми кнопку ниже, чтобы начать:`;
 
-        const keyboard = calendarKeyboard.generateMainKeyboard();
+        const inlineKeyboard = calendarKeyboard.generateMainInlineKeyboard();
+        const replyKeyboard = calendarKeyboard.generateMainReplyKeyboard();
 
         await this.bot.sendMessage(chatId, welcomeText, {
             reply_markup: {
-                inline_keyboard: keyboard
+                inline_keyboard: inlineKeyboard,
+                keyboard: replyKeyboard.keyboard,
+                resize_keyboard: replyKeyboard.resize_keyboard,
+                one_time_keyboard: replyKeyboard.one_time_keyboard
             }
         });
     }
@@ -120,6 +124,7 @@ class MessageHandler {
         switch (text.toLowerCase()) {
             case 'меню':
             case 'главное меню':
+            case '🏠 главное меню':
             case 'начать':
                 await this.showMainMenu(chatId);
                 break;
@@ -331,11 +336,15 @@ ${userState.notes ? `📝 Комментарий: ${userState.notes}` : ''}
 
 Выбери действие:`;
 
-        const keyboard = calendarKeyboard.generateMainKeyboard();
+        const inlineKeyboard = calendarKeyboard.generateMainInlineKeyboard();
+        const replyKeyboard = calendarKeyboard.generateMainReplyKeyboard();
 
         await this.bot.sendMessage(chatId, menuText, {
             reply_markup: {
-                inline_keyboard: keyboard
+                inline_keyboard: inlineKeyboard,
+                keyboard: replyKeyboard.keyboard,
+                resize_keyboard: replyKeyboard.resize_keyboard,
+                one_time_keyboard: replyKeyboard.one_time_keyboard
             }
         });
     }

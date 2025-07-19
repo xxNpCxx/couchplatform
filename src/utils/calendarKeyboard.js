@@ -149,17 +149,11 @@ class CalendarKeyboard {
             });
         }
 
-        // Кнопки навигации
-        keyboard.push([
-            {
-                text: '🔙 Назад к календарю',
-                callback_data: 'back_to_calendar'
-            },
-            {
-                text: '🏠 Главное меню',
-                callback_data: 'back_to_main'
-            }
-        ]);
+        // Кнопка возврата к календарю
+        keyboard.push([{
+            text: '🔙 Назад к календарю',
+            callback_data: 'back_to_calendar'
+        }]);
 
         return keyboard;
     }
@@ -255,8 +249,8 @@ class CalendarKeyboard {
         return keyboard;
     }
 
-    // Генерация основной клавиатуры
-    generateMainKeyboard() {
+    // Генерация основной inline клавиатуры (без кнопки главного меню)
+    generateMainInlineKeyboard() {
         return [
             [{
                 text: '📅 Записаться на консультацию',
@@ -273,12 +267,19 @@ class CalendarKeyboard {
             [{
                 text: 'ℹ️ Информация',
                 callback_data: 'info'
-            }],
-            [{
-                text: '🔙 Главное меню',
-                callback_data: 'back_to_main'
             }]
         ];
+    }
+
+    // Генерация reply клавиатуры с кнопкой главного меню
+    generateMainReplyKeyboard() {
+        return {
+            keyboard: [
+                ['🏠 Главное меню']
+            ],
+            resize_keyboard: true,
+            one_time_keyboard: false
+        };
     }
 
     // Генерация inline клавиатуры для выбора действия
