@@ -1,0 +1,150 @@
+# TELEGRAM BOT DEVELOPMENT RULES
+
+## CRITICAL RULES TO PREVENT ERRORS
+
+### 1. API METHODS VALIDATION
+- ALWAYS check official node-telegram-bot-api documentation before using any method
+- NEVER use undocumented methods like `bot.setWebhook()`, `bot.deleteWebhook()`, `bot.getWebhookInfo()`, `bot.handleUpdate()`
+- Use direct HTTP requests to Telegram API for webhook operations
+- Test API methods in isolation before implementation
+
+### 2. WEBHOOK HANDLING
+- Create custom webhook processing logic instead of relying on non-existent methods
+- Handle updates manually by checking update.message and update.callback_query
+- Always return 200 OK response from webhook endpoint
+- Implement proper error handling for webhook failures
+- Log all webhook updates for debugging
+
+### 3. KEYBOARD MANAGEMENT
+- NEVER send inline_keyboard and keyboard simultaneously in one message
+- Send different keyboard types in separate messages
+- Validate reply_markup structure before sending
+- Use proper button types for specific tasks
+
+### 4. UPDATE PROCESSING
+- Always validate update object structure
+- Handle each update type separately (message, callback_query, etc.)
+- Implement proper command handling with switch statements
+- Add comprehensive logging for debugging
+- Handle unknown update types gracefully
+
+### 5. ERROR HANDLING
+- Wrap all bot operations in try-catch blocks
+- Implement graceful degradation for failures
+- Log errors with full context and stack traces
+- Provide user-friendly error messages
+- Never ignore webhook errors
+
+### 6. CODE VALIDATION
+- Check syntax with `node -c filename.js` before committing
+- Validate all imports and dependencies
+- Test webhook endpoint functionality
+- Verify environment variables are set
+- Ensure proper async/await usage
+
+### 7. SECURITY PRACTICES
+- Validate all input data from Telegram
+- Use parameterized queries for database operations
+- Never expose sensitive information in logs
+- Implement rate limiting for webhook endpoints
+- Use HTTPS for all webhook URLs
+
+### 8. TESTING REQUIREMENTS
+- Test webhook endpoint returns 200 OK
+- Verify command handling (/start, /help, etc.)
+- Test inline and reply keyboard functionality
+- Check error handling scenarios
+- Validate update processing logic
+
+## FORBIDDEN PATTERNS
+
+```javascript
+// ❌ NEVER DO - These methods don't exist
+bot.setWebhook(url);
+bot.deleteWebhook();
+bot.getWebhookInfo();
+await this.bot.handleUpdate(update);
+
+// ❌ NEVER DO - Mixed keyboard types
+bot.sendMessage(chatId, text, {
+    reply_markup: {
+        keyboard: [...],
+        inline_keyboard: [...]
+    }
+});
+
+// ❌ NEVER DO - Ignore webhook errors
+app.post('/webhook', (req, res) => {
+    // No error handling
+    res.json({ ok: true });
+});
+```
+
+## REQUIRED PATTERNS
+
+```javascript
+// ✅ ALWAYS DO - Direct HTTP requests for webhook
+const response = await fetch(`https://api.telegram.org/bot${token}/setWebhook`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: webhookUrl })
+});
+
+// ✅ ALWAYS DO - Custom update handling
+app.post('/webhook', async (req, res) => {
+    try {
+        const update = req.body;
+        console.log('📨 Received update:', JSON.stringify(update, null, 2));
+        
+        if (update.message) {
+            await handleMessage(update.message);
+        } else if (update.callback_query) {
+            await handleCallback(update.callback_query);
+        }
+        
+        res.status(200).json({ ok: true });
+    } catch (error) {
+        console.error('❌ Webhook error:', error);
+        res.status(500).json({ error: 'Webhook processing failed' });
+    }
+});
+
+// ✅ ALWAYS DO - Separate keyboard messages
+await bot.sendMessage(chatId, text, {
+    reply_markup: { keyboard: [...] }
+});
+
+await bot.sendMessage(chatId, 'Choose action:', {
+    reply_markup: { inline_keyboard: [...] }
+});
+```
+
+## PRE-COMMIT CHECKLIST
+
+Before committing Telegram bot code, verify:
+
+- [ ] Official documentation consulted for all methods
+- [ ] All API methods exist and are documented
+- [ ] Webhook endpoint tested and returns 200 OK
+- [ ] All update types handled properly
+- [ ] Error handling implemented for all operations
+- [ ] Logging added for debugging
+- [ ] Syntax checked with `node -c`
+- [ ] Keyboards tested separately
+- [ ] Security measures implemented
+- [ ] Environment variables validated
+
+## RESOURCES
+
+- Official Documentation: https://github.com/yagop/node-telegram-bot-api
+- Telegram Bot API: https://core.telegram.org/bots/api
+- Webhook Examples: https://github.com/yagop/node-telegram-bot-api/tree/master/examples
+
+## REMEMBER
+
+**ALWAYS check documentation before using any method!**
+**Better spend 5 minutes checking than 2 hours fixing production errors!**
+description:
+globs:
+alwaysApply: false
+---
