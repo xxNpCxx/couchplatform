@@ -59,7 +59,7 @@ class CallbackHandler {
             const keyboard = calendarKeyboard.generateTimeSlotsKeyboard(slots, date);
             
             await this.bot.editMessageText(
-                `📅 Выбери удобное время для записи на ${moment.tz(date, this.timezone).format('DD MMMM YYYY, dddd')}:`,
+                `📅 Выбери удобное время для записи на ${this.formatRussianDate(date)}:`,
                 {
                     chat_id: chatId,
                     message_id: callbackQuery.message.message_id,
@@ -125,7 +125,7 @@ class CallbackHandler {
                 return;
             }
 
-            const dateText = moment.tz(slot.date, this.timezone).format('DD MMMM YYYY');
+            const dateText = this.formatRussianDate(slot.date);
             const timeText = `${slot.start_time} - ${slot.end_time}`;
 
             const confirmationText = `📅 Подтверждение записи
@@ -206,10 +206,18 @@ class CallbackHandler {
         const consultationId = data.replace('cancel_booking_', '');
         
         try {
+            // Получаем информацию о записи перед отменой
+            const booking = await calendarService.getBookingById(consultationId);
+            
             const result = await calendarService.cancelBooking(consultationId, userId);
             
             if (result) {
                 await this.bot.sendMessage(chatId, '✅ Запись успешно отменена.');
+                
+                // Уведомляем администратора об отмене
+                if (booking) {
+                    await this.notifyAdminAboutCancellation(booking);
+                }
             } else {
                 await this.bot.sendMessage(chatId, '❌ Запись не найдена или уже отменена.');
             }
@@ -219,7 +227,7 @@ class CallbackHandler {
         }
         
         // Возвращаемся в главное меню
-        await this.showMainMenu(chatId);
+        await this.showMainMenu(chatId, userId);
     }
 
     // Обработка админских callback
@@ -279,11 +287,11 @@ class CallbackHandler {
                 await this.showCalendar(chatId);
                 break;
             case 'back_to_main':
-                await this.showMainMenu(chatId);
+                await this.showMainMenu(chatId, userId);
                 break;
             case 'cancel_booking':
                 await this.messageHandler.clearUserState(userId);
-                await this.messageHandler.showMainMenu(chatId);
+                await this.messageHandler.showMainMenu(chatId, userId);
                 break;
             case 'no_slots':
                 await this.bot.sendMessage(chatId, '❌ На эту дату нет доступных слотов.');
@@ -319,9 +327,14 @@ class CallbackHandler {
     }
 
     // Показать главное меню
-    async showMainMenu(chatId) {
+    async showMainMenu(chatId, userId = null) {
         const inlineKeyboard = calendarKeyboard.generateMainInlineKeyboard();
-        const replyKeyboard = calendarKeyboard.generateMainReplyKeyboard();
+        
+        // Определяем, является ли пользователь администратором
+        const isAdmin = userId && userId.toString() === process.env.ADMIN_USER_ID;
+        const replyKeyboard = isAdmin ? 
+            calendarKeyboard.generateAdminReplyKeyboard() : 
+            calendarKeyboard.generateMainReplyKeyboard();
 
         // Отправляем inline клавиатуру
         await this.bot.sendMessage(chatId, 'Выбери действие:', {
@@ -484,9 +497,10 @@ class CallbackHandler {
                 const dateText = moment.tz(booking.date, this.timezone).format('DD.MM.YYYY');
                 const timeText = `${booking.start_time} - ${booking.end_time}`;
                 const status = booking.status === 'confirmed' ? '✅' : '❌';
+                const username = booking.username ? `@${booking.username}` : 'Без username';
                 
                 bookingsText += `${index + 1}. ${status} ${dateText} ${timeText}\n`;
-                bookingsText += `   👤 ${booking.user_name} 📱 ${booking.user_phone}\n`;
+                bookingsText += `   👤 ${booking.user_name} (${username}) 📱 ${booking.user_phone}\n`;
                 if (booking.notes) {
                     bookingsText += `   📝 ${booking.notes}\n`;
                 }
@@ -581,6 +595,53 @@ class CallbackHandler {
 
     async showAdminMenu(chatId) {
         await this.messageHandler.showAdminMenu(chatId);
+    }
+
+    // Форматирование даты на русском языке
+    formatRussianDate(date) {
+        const dateMoment = moment.tz(date, this.timezone);
+        const day = dateMoment.date();
+        const month = dateMoment.month();
+        const year = dateMoment.year();
+        const weekday = dateMoment.day();
+        
+        const monthNames = [
+            'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+            'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'
+        ];
+        
+        const weekdayNames = [
+            'воскресенье', 'понедельник', 'вторник', 'среда', 
+            'четверг', 'пятница', 'суббота'
+        ];
+        
+        return `${day} ${monthNames[month]} ${year}, ${weekdayNames[weekday]}`;
+    }
+
+    // Уведомление администратора об отмене записи
+    async notifyAdminAboutCancellation(booking) {
+        const adminId = process.env.ADMIN_USER_ID;
+        if (!adminId) return;
+
+        const dateText = this.formatRussianDate(booking.date);
+        const timeText = `${booking.start_time} - ${booking.end_time}`;
+        const username = booking.username ? `@${booking.username}` : 'Без username';
+
+        const notificationText = `❌ Запись отменена!
+
+📅 Дата: ${dateText}
+🕐 Время: ${timeText}
+👤 Имя: ${booking.user_name} (${username})
+📱 Телефон: ${booking.user_phone}
+${booking.notes ? `📝 Комментарий: ${booking.notes}` : ''}
+🆔 ID пользователя: ${booking.user_id}
+🕐 Время отмены: ${moment.tz(this.timezone).format('DD.MM.YYYY HH:mm')}`;
+
+        try {
+            await this.bot.sendMessage(adminId, notificationText);
+        } catch (error) {
+            console.error('Error sending cancellation notification:', error);
+        }
     }
 }
 

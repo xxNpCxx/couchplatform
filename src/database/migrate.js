@@ -26,6 +26,7 @@ const createTables = async () => {
                 user_id BIGINT NOT NULL,
                 user_name VARCHAR(255),
                 user_phone VARCHAR(20),
+                username VARCHAR(100),
                 status VARCHAR(20) DEFAULT 'confirmed',
                 notes TEXT,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -68,9 +69,39 @@ const createTables = async () => {
     }
 };
 
+// Миграция для добавления поля username к существующим таблицам
+const addUsernameField = async () => {
+    try {
+        const tablePrefix = process.env.TABLE_PREFIX || 'consultation_';
+        
+        // Проверяем, существует ли поле username
+        const checkColumn = await db.query(`
+            SELECT column_name 
+            FROM information_schema.columns 
+            WHERE table_name = '${tablePrefix}consultations' 
+            AND column_name = 'username'
+        `);
+        
+        if (checkColumn.rows.length === 0) {
+            // Добавляем поле username
+            await db.query(`
+                ALTER TABLE ${tablePrefix}consultations 
+                ADD COLUMN username VARCHAR(100)
+            `);
+            console.log('✅ Field username added to consultations table');
+        } else {
+            console.log('ℹ️ Field username already exists');
+        }
+    } catch (error) {
+        console.error('❌ Error adding username field:', error);
+        throw error;
+    }
+};
+
 const runMigrations = async () => {
     try {
         await createTables();
+        await addUsernameField();
         console.log('🎉 All migrations completed successfully');
         process.exit(0);
     } catch (error) {

@@ -146,7 +146,7 @@ class CalendarKeyboard {
         
         // Заголовок с датой
         const dateMoment = moment.tz(date, this.timezone);
-        const dateText = dateMoment.format('DD MMMM YYYY, dddd');
+        const dateText = this.formatRussianDate(date);
         keyboard.push([{
             text: `📅 ${dateText}`,
             callback_data: 'date_header'
@@ -308,6 +308,18 @@ class CalendarKeyboard {
         };
     }
 
+    // Генерация reply клавиатуры для администратора
+    generateAdminReplyKeyboard() {
+        return {
+            keyboard: [
+                ['🏠 Главное меню'],
+                ['🔧 Админ панель']
+            ],
+            resize_keyboard: true,
+            one_time_keyboard: false
+        };
+    }
+
     // Генерация inline клавиатуры для выбора действия
     generateInlineKeyboard(buttons) {
         return buttons.map(row => 
@@ -316,6 +328,27 @@ class CalendarKeyboard {
                 callback_data: button.callback_data
             }))
         );
+    }
+
+    // Форматирование даты на русском языке
+    formatRussianDate(date) {
+        const dateMoment = moment.tz(date, this.timezone);
+        const day = dateMoment.date();
+        const month = dateMoment.month();
+        const year = dateMoment.year();
+        const weekday = dateMoment.day();
+        
+        const monthNames = [
+            'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+            'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'
+        ];
+        
+        const weekdayNames = [
+            'воскресенье', 'понедельник', 'вторник', 'среда', 
+            'четверг', 'пятница', 'суббота'
+        ];
+        
+        return `${day} ${monthNames[month]} ${year}, ${weekdayNames[weekday]}`;
     }
 }
 

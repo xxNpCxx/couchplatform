@@ -160,7 +160,7 @@ class CalendarService {
     }
 
     // Бронирование слота
-    async bookSlot(slotId, userId, userName, userPhone, notes = '') {
+    async bookSlot(slotId, userId, userName, userPhone, notes = '', username = null) {
         try {
             const client = await db.getClient();
             
@@ -181,10 +181,10 @@ class CalendarService {
 
                 // Создаем запись на консультацию
                 const consultation = await client.query(`
-                    INSERT INTO ${this.tablePrefix}consultations (slot_id, user_id, user_name, user_phone, notes)
-                    VALUES ($1, $2, $3, $4, $5)
+                    INSERT INTO ${this.tablePrefix}consultations (slot_id, user_id, user_name, user_phone, notes, username)
+                    VALUES ($1, $2, $3, $4, $5, $6)
                     RETURNING *
-                `, [slotId, userId, userName, userPhone, notes]);
+                `, [slotId, userId, userName, userPhone, notes, username]);
 
                 await client.query('COMMIT');
                 return consultation.rows[0];
@@ -237,13 +237,33 @@ class CalendarService {
         }
     }
 
+    // Получение записи по ID
+    async getBookingById(bookingId) {
+        try {
+            const result = await db.query(`
+                SELECT 
+                    c.id, c.user_id, c.user_name, c.user_phone, c.status, c.notes, c.created_at,
+                    s.date, s.start_time, s.end_time, c.username
+                FROM ${this.tablePrefix}consultations c
+                JOIN ${this.tablePrefix}available_slots s ON c.slot_id = s.id
+                WHERE c.id = $1
+            `, [bookingId]);
+
+            return result.rows[0] || null;
+        } catch (error) {
+            console.error('Error getting booking by ID:', error);
+            throw error;
+        }
+    }
+
     // Получение всех записей (для администратора)
     async getAllBookings() {
         try {
             const result = await db.query(`
                 SELECT 
                     c.id, c.user_id, c.user_name, c.user_phone, c.status, c.notes, c.created_at,
-                    s.date, s.start_time, s.end_time
+                    s.date, s.start_time, s.end_time,
+                    c.username
                 FROM ${this.tablePrefix}consultations c
                 JOIN ${this.tablePrefix}available_slots s ON c.slot_id = s.id
                 ORDER BY s.date DESC, s.start_time DESC

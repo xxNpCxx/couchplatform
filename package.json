@@ -1,6 +1,6 @@
 {
   "name": "consultation-bot",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Telegram bot for consultation booking with interactive calendar",
   "main": "src/index.js",
   "scripts": {

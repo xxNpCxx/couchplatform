@@ -94,11 +94,6 @@ class MessageHandler {
 • Выбери запись для отмены
 • Подтверди отмену
 
-🔧 **Для администратора:**
-• Используй /admin для доступа к панели управления
-• Настраивай рабочие часы и доступные слоты
-• Просматривай все записи
-
 💡 **Дополнительно:**
 • Бот работает в часовом поясе: ${this.timezone}
 • Записи можно отменить не позднее чем за 24 часа
@@ -148,7 +143,17 @@ class MessageHandler {
             case 'главное меню':
             case '🏠 главное меню':
             case 'начать':
-                await this.showMainMenu(chatId);
+                await this.showMainMenu(chatId, userId);
+                break;
+            case '🔧 админ панель':
+            case 'админ панель':
+            case 'админ':
+                // Проверяем, является ли пользователь администратором
+                if (userId.toString() === process.env.ADMIN_USER_ID) {
+                    await this.showAdminMenu(chatId);
+                } else {
+                    await this.bot.sendMessage(chatId, '❌ У вас нет доступа к панели администратора.');
+                }
                 break;
             case 'помощь':
             case 'help':
@@ -326,11 +331,12 @@ class MessageHandler {
                 userId,
                 userState.userName,
                 userState.userPhone,
-                userState.notes || ''
+                userState.notes || '',
+                msg.from.username
             );
 
             const slot = await calendarService.getSlotById(userState.slotId);
-            const dateText = moment.tz(slot.date, this.timezone).format('DD MMMM YYYY');
+            const dateText = this.formatRussianDate(slot.date);
             const timeText = `${slot.start_time} - ${slot.end_time}`;
 
             const successText = `✅ Запись успешно создана!
@@ -358,7 +364,7 @@ ${userState.notes ? `📝 Комментарий: ${userState.notes}` : ''}
         this.userStates.delete(userId);
         
         // Возвращаемся в главное меню
-        await this.showMainMenu(chatId);
+        await this.showMainMenu(chatId, userId);
     }
 
     // Обработка ввода рабочих часов администратором
@@ -450,9 +456,14 @@ ${userState.notes ? `📝 Комментарий: ${userState.notes}` : ''}
     }
 
     // Показать главное меню
-    async showMainMenu(chatId) {
+    async showMainMenu(chatId, userId = null) {
         const inlineKeyboard = calendarKeyboard.generateMainInlineKeyboard();
-        const replyKeyboard = calendarKeyboard.generateMainReplyKeyboard();
+        
+        // Определяем, является ли пользователь администратором
+        const isAdmin = userId && userId.toString() === process.env.ADMIN_USER_ID;
+        const replyKeyboard = isAdmin ? 
+            calendarKeyboard.generateAdminReplyKeyboard() : 
+            calendarKeyboard.generateMainReplyKeyboard();
 
         // Сначала отправляем inline клавиатуру
         await this.bot.sendMessage(chatId, 'Выбери действие:', {
@@ -487,7 +498,7 @@ ${userState.notes ? `📝 Комментарий: ${userState.notes}` : ''}
         const adminId = process.env.ADMIN_USER_ID;
         if (!adminId) return;
 
-        const dateText = moment.tz(slot.date, this.timezone).format('DD MMMM YYYY');
+        const dateText = this.formatRussianDate(slot.date);
         const timeText = `${slot.start_time} - ${slot.end_time}`;
 
         const notificationText = `🔔 Новая запись на консультацию!
@@ -523,6 +534,27 @@ ${consultation.notes ? `📝 Комментарий: ${consultation.notes}` : ''
     // Очистить состояние пользователя
     clearUserState(userId) {
         this.userStates.delete(userId);
+    }
+
+    // Форматирование даты на русском языке
+    formatRussianDate(date) {
+        const dateMoment = moment.tz(date, this.timezone);
+        const day = dateMoment.date();
+        const month = dateMoment.month();
+        const year = dateMoment.year();
+        const weekday = dateMoment.day();
+        
+        const monthNames = [
+            'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+            'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'
+        ];
+        
+        const weekdayNames = [
+            'воскресенье', 'понедельник', 'вторник', 'среда', 
+            'четверг', 'пятница', 'суббота'
+        ];
+        
+        return `${day} ${monthNames[month]} ${year}, ${weekdayNames[weekday]}`;
     }
 }
 
