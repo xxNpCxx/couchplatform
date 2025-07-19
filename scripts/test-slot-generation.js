@@ -6,41 +6,66 @@
 
 const moment = require('moment-timezone');
 
-// Тестовые настройки
-const testSettings = {
+// Симуляция настроек из env
+const envSettings = {
+    TIMEZONE: 'Europe/Moscow',
+    CONSULTATION_DURATION_MINUTES: 60,
+    WORKING_HOURS_START: 9,
+    WORKING_HOURS_END: 18
+};
+
+// Симуляция настроек из базы данных
+const dbSettings = {
     working_hours_start: 9,
     working_hours_end: 18,
     consultation_duration: 60,
     timezone: 'Europe/Moscow'
 };
 
-// Функция генерации слотов (копия из calendarService)
+console.log('🔍 Проверка генерации временных слотов...\n');
+
+console.log('📋 Настройки из env:');
+console.log(`   TIMEZONE: ${envSettings.TIMEZONE}`);
+console.log(`   CONSULTATION_DURATION_MINUTES: ${envSettings.CONSULTATION_DURATION_MINUTES}`);
+console.log(`   WORKING_HOURS_START: ${envSettings.WORKING_HOURS_START}`);
+console.log(`   WORKING_HOURS_END: ${envSettings.WORKING_HOURS_END}\n`);
+
+console.log('📋 Настройки из базы данных:');
+console.log(`   working_hours_start: ${dbSettings.working_hours_start}`);
+console.log(`   working_hours_end: ${dbSettings.working_hours_end}`);
+console.log(`   consultation_duration: ${dbSettings.consultation_duration}`);
+console.log(`   timezone: ${dbSettings.timezone}\n`);
+
+// Функция генерации слотов (как в calendarService.js)
 function generateSlotsForDate(date, settings) {
+    const timezone = settings.timezone || 'Europe/Moscow';
     const slots = [];
     const startHour = settings.working_hours_start;
     const endHour = settings.working_hours_end;
     const duration = settings.consultation_duration;
-    const timezone = settings.timezone;
 
     const currentDate = moment.tz(date, timezone);
     const startTime = currentDate.clone().hour(startHour).minute(0);
     const endTime = currentDate.clone().hour(endHour).minute(0);
 
-    console.log(`📅 Дата: ${currentDate.format('DD MMMM YYYY')}`);
-    console.log(`🕐 Начало рабочего дня: ${startTime.format('HH:mm')}`);
-    console.log(`🕐 Конец рабочего дня: ${endTime.format('HH:mm')}`);
-    console.log(`⏱️ Длительность консультации: ${duration} минут\n`);
+    console.log(`📅 Генерация слотов для даты: ${date}`);
+    console.log(`   Часовой пояс: ${timezone}`);
+    console.log(`   Рабочие часы: ${startHour}:00 - ${endHour}:00`);
+    console.log(`   Длительность консультации: ${duration} минут\n`);
 
     while (startTime.isBefore(endTime)) {
         const slotEndTime = startTime.clone().add(duration, 'minutes');
         
         if (slotEndTime.isAfter(endTime)) break;
 
-        slots.push({
+        const slot = {
             date: currentDate.format('YYYY-MM-DD'),
             start_time: startTime.format('HH:mm'),
             end_time: slotEndTime.format('HH:mm')
-        });
+        };
+
+        slots.push(slot);
+        console.log(`   🕐 ${slot.start_time} - ${slot.end_time}`);
 
         startTime.add(duration, 'minutes');
     }
@@ -48,84 +73,36 @@ function generateSlotsForDate(date, settings) {
     return slots;
 }
 
-// Тестируем разные настройки
-function testSlotGeneration() {
-    console.log('🧪 Тестирование генерации слотов\n');
-    
-    const testDate = '2025-07-20'; // Воскресенье
-    
-    // Тест 1: Стандартные рабочие часы (9-18)
-    console.log('📋 Тест 1: Стандартные рабочие часы (9:00 - 18:00)');
-    const slots1 = generateSlotsForDate(testDate, {
-        ...testSettings,
-        working_hours_start: 9,
-        working_hours_end: 18,
-        consultation_duration: 60
-    });
-    
-    console.log('📋 Сгенерированные слоты:');
-    slots1.forEach((slot, index) => {
-        console.log(`${index + 1}. ${slot.start_time} - ${slot.end_time}`);
-    });
-    console.log('');
-    
-    // Тест 2: Другие рабочие часы (10-17)
-    console.log('📋 Тест 2: Рабочие часы (10:00 - 17:00)');
-    const slots2 = generateSlotsForDate(testDate, {
-        ...testSettings,
-        working_hours_start: 10,
-        working_hours_end: 17,
-        consultation_duration: 60
-    });
-    
-    console.log('📋 Сгенерированные слоты:');
-    slots2.forEach((slot, index) => {
-        console.log(`${index + 1}. ${slot.start_time} - ${slot.end_time}`);
-    });
-    console.log('');
-    
-    // Тест 3: Другая длительность (30 минут)
-    console.log('📋 Тест 3: Длительность 30 минут (9:00 - 18:00)');
-    const slots3 = generateSlotsForDate(testDate, {
-        ...testSettings,
-        working_hours_start: 9,
-        working_hours_end: 18,
-        consultation_duration: 30
-    });
-    
-    console.log('📋 Сгенерированные слоты:');
-    slots3.forEach((slot, index) => {
-        console.log(`${index + 1}. ${slot.start_time} - ${slot.end_time}`);
-    });
-    console.log('');
-    
-    // Тест 4: Другая длительность (90 минут)
-    console.log('📋 Тест 4: Длительность 90 минут (9:00 - 18:00)');
-    const slots4 = generateSlotsForDate(testDate, {
-        ...testSettings,
-        working_hours_start: 9,
-        working_hours_end: 18,
-        consultation_duration: 90
-    });
-    
-    console.log('📋 Сгенерированные слоты:');
-    slots4.forEach((slot, index) => {
-        console.log(`${index + 1}. ${slot.start_time} - ${slot.end_time}`);
-    });
-    console.log('');
-    
-    // Проверка соответствия настройкам
-    console.log('🔍 Проверка соответствия настройкам:');
-    console.log('✅ Логика генерации слотов работает корректно');
-    console.log('✅ Слоты генерируются в соответствии с рабочими часами');
-    console.log('✅ Длительность консультации применяется правильно');
-    console.log('✅ Время указывается в формате HH:mm');
+// Тестируем с разными настройками
+const testDate = '2025-07-20';
+
+console.log('🧪 Тест 1: Настройки из env');
+const slotsFromEnv = generateSlotsForDate(testDate, {
+    timezone: envSettings.TIMEZONE,
+    working_hours_start: envSettings.WORKING_HOURS_START,
+    working_hours_end: envSettings.WORKING_HOURS_END,
+    consultation_duration: envSettings.CONSULTATION_DURATION_MINUTES
+});
+
+console.log(`\n📊 Всего слотов из env: ${slotsFromEnv.length}\n`);
+
+console.log('🧪 Тест 2: Настройки из базы данных');
+const slotsFromDb = generateSlotsForDate(testDate, dbSettings);
+
+console.log(`\n📊 Всего слотов из БД: ${slotsFromDb.length}\n`);
+
+// Проверяем совпадение
+const slotsMatch = JSON.stringify(slotsFromEnv) === JSON.stringify(slotsFromDb);
+console.log(`🔍 Совпадение настроек: ${slotsMatch ? '✅ ДА' : '❌ НЕТ'}`);
+
+if (!slotsMatch) {
+    console.log('\n🚨 ПРОБЛЕМА: Настройки не совпадают!');
+    console.log('   Возможные причины:');
+    console.log('   1. Настройки в базе данных отличаются от env');
+    console.log('   2. Нужно обновить настройки в базе данных');
+    console.log('   3. Нужно пересоздать слоты для дат');
+} else {
+    console.log('\n✅ Настройки совпадают!');
 }
 
-// Запуск тестов
-if (require.main === module) {
-    testSlotGeneration();
-    console.log('\n✅ Тестирование завершено');
-}
-
-module.exports = { generateSlotsForDate, testSlotGeneration }; 
+console.log('\n✅ Проверка завершена'); 

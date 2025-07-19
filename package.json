@@ -41,6 +41,8 @@
     "check-hours": "node scripts/check-working-hours.js",
     "test-slots": "node scripts/test-slot-generation.js",
     "test-calendar": "node scripts/test-calendar.js",
+    "fix-time-format": "node scripts/fix-time-format.js",
+    "update-slots": "node scripts/update-slots.js",
     "setup": "npm run pre-check && npm run migrate"
   },
   "keywords": [
