@@ -127,9 +127,6 @@ class WebhookServer {
                     console.log(`🔗 Health check: http://localhost:${this.port}/health`);
                     console.log(`🔗 Webhook: http://localhost:${this.port}${this.webhookPath}`);
                     
-                    // Настраиваем webhook
-                    await this.setupWebhook();
-                    
                     resolve();
                 });
 
@@ -143,32 +140,6 @@ class WebhookServer {
                 reject(error);
             }
         });
-    }
-
-    // Настройка webhook
-    async setupWebhook() {
-        try {
-            const webhookUrl = `${process.env.WEBHOOK_URL || `https://${process.env.RENDER_EXTERNAL_HOSTNAME || 'localhost'}`}${this.webhookPath}`;
-            
-            console.log(`🔗 Настройка webhook: ${webhookUrl}`);
-            
-            // Устанавливаем webhook
-            const result = await this.bot.setWebhook(webhookUrl, {
-                max_connections: 40,
-                allowed_updates: ['message', 'callback_query']
-            });
-            
-            if (result) {
-                console.log('✅ Webhook успешно настроен');
-                console.log(`📋 Webhook URL: ${webhookUrl}`);
-            } else {
-                console.error('❌ Не удалось настроить webhook');
-            }
-            
-        } catch (error) {
-            console.error('❌ Ошибка настройки webhook:', error);
-            // Не прерываем работу сервера, если webhook не настроился
-        }
     }
 
     // Остановка сервера

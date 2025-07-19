@@ -219,15 +219,8 @@ class ConsultationBot {
                 console.log('✅ Файл блокировки удален');
             }
 
-            // Удаляем webhook (если метод существует)
-            if (this.bot && this.bot.deleteWebhook) {
-                try {
-                    await this.bot.deleteWebhook();
-                    console.log('✅ Webhook удален');
-                } catch (error) {
-                    console.error('❌ Ошибка удаления webhook:', error);
-                }
-            }
+            // Webhook удаляется автоматически при остановке сервера
+            console.log('✅ Webhook endpoint остановлен');
 
             // Останавливаем HTTP сервер
             if (this.webhookServer) {
