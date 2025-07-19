@@ -214,6 +214,12 @@ class ConsultationBot {
                 // Обрабатываем сообщение
                 const msg = update.message;
                 
+                console.log('📨 Обработка сообщения:', {
+                    hasText: !!msg.text,
+                    hasContact: !!msg.contact,
+                    text: msg.text?.substring(0, 50)
+                });
+                
                 // Проверяем команды
                 if (msg.text && msg.text.startsWith('/')) {
                     if (msg.text === '/start') {
@@ -223,9 +229,11 @@ class ConsultationBot {
                     } else if (msg.text === '/help') {
                         await this.messageHandler.handleHelp(msg);
                     }
-                } else if (msg.text) {
-                    // Обрабатываем текстовые сообщения
+                } else if (msg.text || msg.contact) {
+                    // Обрабатываем текстовые сообщения И сообщения с контактом
                     await this.messageHandler.handleTextMessage(msg);
+                } else {
+                    console.log('⚠️ Неизвестный тип сообщения:', msg);
                 }
             } else if (update.callback_query) {
                 // Обрабатываем callback запросы
