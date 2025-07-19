@@ -97,6 +97,20 @@ npm run dev
 5. Настрой переменные окружения в Render Dashboard
 6. Деплой произойдет автоматически
 
+### Health Check:
+
+Бот автоматически предоставляет health check endpoint:
+- **URL**: `https://your-app.onrender.com/health`
+- **Метод**: GET
+- **Статус 200**: Сервис работает нормально
+- **Статус 503**: Проблемы с сервисом
+
+Health check проверяет:
+- ✅ Подключение к базе данных
+- ✅ Статус Telegram бота
+- ✅ Время работы сервиса
+- ✅ Использование памяти
+
 ### Ручной деплой:
 
 1. Создай PostgreSQL базу данных на Render
@@ -120,7 +134,33 @@ src/
 │   └── calendarService.js # Логика работы с календарем
 ├── utils/
 │   └── calendarKeyboard.js # Генерация клавиатур
+├── server.js              # HTTP сервер для health check
 └── index.js               # Основной файл бота
+```
+
+## 🌐 HTTP Endpoints
+
+### Health Check
+- **GET** `/health` - Проверка состояния сервиса
+- **GET** `/` - Информация о сервисе
+
+### Пример ответа health check:
+```json
+{
+  "status": "healthy",
+  "checks": {
+    "database": true,
+    "bot": true,
+    "timestamp": "2024-01-01T12:00:00.000Z"
+  },
+  "uptime": 3600,
+  "memory": {
+    "rss": 12345678,
+    "heapTotal": 9876543,
+    "heapUsed": 5432109
+  },
+  "environment": "production"
+}
 ```
 
 ## 🗄️ Структура базы данных

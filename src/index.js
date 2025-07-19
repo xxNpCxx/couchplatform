@@ -4,12 +4,14 @@ const MessageHandler = require('./handlers/messageHandler');
 const CallbackHandler = require('./handlers/callbackHandler');
 const db = require('./database/connection');
 const { createTables } = require('./database/migrate');
+const HealthServer = require('./server');
 
 class ConsultationBot {
     constructor() {
         this.bot = null;
         this.messageHandler = null;
         this.callbackHandler = null;
+        this.healthServer = null;
         this.isRunning = false;
     }
 
@@ -39,6 +41,9 @@ class ConsultationBot {
 
             // Настраиваем обработчики событий
             this.setupEventHandlers();
+
+            // Запускаем HTTP сервер для health check
+            await this.startHealthServer();
 
             this.isRunning = true;
             console.log('🚀 Бот запущен и готов к работе');
@@ -176,6 +181,19 @@ class ConsultationBot {
         });
     }
 
+    // Запуск HTTP сервера для health check
+    async startHealthServer() {
+        try {
+            this.healthServer = new HealthServer(this);
+            this.healthServer.init();
+            await this.healthServer.start();
+            console.log('✅ HTTP сервер для health check запущен');
+        } catch (error) {
+            console.error('❌ Ошибка запуска HTTP сервера:', error);
+            // Не прерываем работу бота, если HTTP сервер не запустился
+        }
+    }
+
     // Завершение работы бота
     async shutdown() {
         if (!this.isRunning) return;
@@ -184,6 +202,12 @@ class ConsultationBot {
         this.isRunning = false;
 
         try {
+            // Останавливаем HTTP сервер
+            if (this.healthServer) {
+                await this.healthServer.stop();
+                console.log('✅ HTTP сервер остановлен');
+            }
+
             // Останавливаем polling
             if (this.bot) {
                 await this.bot.stopPolling();

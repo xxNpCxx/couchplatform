@@ -10,15 +10,21 @@
     "init-db": "node scripts/init-db.js",
     "test-db": "node scripts/test-db.js"
   },
-  "keywords": ["telegram", "bot", "consultation", "calendar"],
+  "keywords": [
+    "telegram",
+    "bot",
+    "consultation",
+    "calendar"
+  ],
   "author": "Vasilij",
   "license": "MIT",
   "dependencies": {
-    "node-telegram-bot-api": "^0.64.0",
-    "pg": "^8.11.3",
     "dotenv": "^16.3.1",
+    "express": "^4.21.2",
     "moment": "^2.29.4",
     "moment-timezone": "^0.5.43",
+    "node-telegram-bot-api": "^0.64.0",
+    "pg": "^8.11.3",
     "uuid": "^9.0.1"
   },
   "devDependencies": {
@@ -27,4 +33,4 @@
   "engines": {
     "node": ">=18.0.0"
   }
-} 
+}
