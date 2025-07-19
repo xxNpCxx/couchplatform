@@ -6,11 +6,12 @@ class CalendarKeyboard {
     }
 
     // Генерация календаря на месяц
-    generateMonthCalendar(year, month, selectedDate = null) {
+    async generateMonthCalendar(year, month, selectedDate = null, nextAvailableDay = null) {
         const keyboard = [];
         const currentDate = moment.tz(`${year}-${month.toString().padStart(2, '0')}-01`, this.timezone);
         const daysInMonth = currentDate.daysInMonth();
         const firstDayOfWeek = currentDate.day();
+        const today = moment.tz(this.timezone);
         
         // Заголовок с месяцем и годом
         const monthNames = [
@@ -44,16 +45,34 @@ class CalendarKeyboard {
         // Добавляем дни месяца
         for (let day = 1; day <= daysInMonth; day++) {
             const dateStr = `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
-            const isToday = moment.tz(dateStr, this.timezone).isSame(moment.tz(this.timezone), 'day');
+            const dateMoment = moment.tz(dateStr, this.timezone);
+            const isToday = dateMoment.isSame(today, 'day');
+            const isPast = dateMoment.isBefore(today, 'day');
             const isSelected = selectedDate === dateStr;
+            const isNextAvailable = nextAvailableDay === dateStr;
             
             let dayText = day.toString();
-            if (isToday) dayText = `[${day}]`;
-            if (isSelected) dayText = `(${day})`;
+            let callbackData = `date_${dateStr}`;
+            
+            // Обработка разных состояний дня
+            if (isPast) {
+                // Прошедшие дни - недоступны
+                dayText = `❌${day}`;
+                callbackData = 'past_date';
+            } else if (isToday) {
+                // Сегодняшний день - выделяем цветом
+                dayText = `🔵${day}`;
+            } else if (isNextAvailable) {
+                // Ближайший свободный день - показываем эмодзи
+                dayText = `🎯${day}`;
+            } else if (isSelected) {
+                // Выбранный день
+                dayText = `(${day})`;
+            }
             
             week.push({
                 text: dayText,
-                callback_data: `date_${dateStr}`
+                callback_data: callbackData
             });
 
             if (week.length === 7) {
@@ -73,9 +92,8 @@ class CalendarKeyboard {
         
         const navRow = [];
         
-        // Кнопка "Назад" - всегда показываем, но ограничиваем прошлые месяцы
-        const currentMonth = moment.tz(this.timezone);
-        const minMonth = currentMonth.clone().subtract(1, 'year'); // Можно смотреть на год назад
+        // Кнопка "Назад" - ограничиваем прошлые месяцы
+        const minMonth = today.clone().subtract(1, 'year'); // Можно смотреть на год назад
         
         if (prevMonth.isAfter(minMonth)) {
             navRow.push({
@@ -89,13 +107,21 @@ class CalendarKeyboard {
             });
         }
 
-        navRow.push({
-            text: 'Сегодня',
-            callback_data: `date_${moment.tz(this.timezone).format('YYYY-MM-DD')}`
-        });
+        // Кнопка "Сегодня" - только если сегодня в этом месяце
+        if (currentDate.month() === today.month() && currentDate.year() === today.year()) {
+            navRow.push({
+                text: '🔵 Сегодня',
+                callback_data: `date_${today.format('YYYY-MM-DD')}`
+            });
+        } else {
+            navRow.push({
+                text: 'Сегодня',
+                callback_data: `date_${today.format('YYYY-MM-DD')}`
+            });
+        }
 
         // Кнопка "Вперед" - можно смотреть на 6 месяцев вперед
-        const maxMonth = currentMonth.clone().add(6, 'months');
+        const maxMonth = today.clone().add(6, 'months');
         
         if (nextMonth.isBefore(maxMonth)) {
             navRow.push({

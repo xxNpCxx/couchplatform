@@ -40,6 +40,7 @@
     "render-build": "node scripts/render-build.js",
     "check-hours": "node scripts/check-working-hours.js",
     "test-slots": "node scripts/test-slot-generation.js",
+    "test-calendar": "node scripts/test-calendar.js",
     "setup": "npm run pre-check && npm run migrate"
   },
   "keywords": [

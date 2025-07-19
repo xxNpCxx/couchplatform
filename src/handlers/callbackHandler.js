@@ -92,7 +92,10 @@ class CallbackHandler {
         const [year, month] = data.replace('month_', '').split('_').map(Number);
         
         try {
-            const keyboard = calendarKeyboard.generateMonthCalendar(year, month);
+            // Получаем ближайший свободный день
+            const nextAvailableDay = await calendarService.getNextAvailableDay();
+            
+            const keyboard = await calendarKeyboard.generateMonthCalendar(year, month, null, nextAvailableDay);
             
             await this.bot.editMessageText(
                 `📅 Выбери дату для записи:`,
@@ -263,6 +266,9 @@ class CallbackHandler {
             case 'empty':
                 // Игнорируем служебные callback
                 break;
+            case 'past_date':
+                await this.bot.sendMessage(chatId, '❌ Нельзя выбрать прошедшую дату.');
+                break;
             default:
                 console.log('Unknown callback data:', data);
                 break;
@@ -287,16 +293,27 @@ class CallbackHandler {
     // Показать календарь
     async showCalendar(chatId) {
         const currentDate = moment.tz(this.timezone);
-        const keyboard = calendarKeyboard.generateMonthCalendar(
-            currentDate.year(), 
-            currentDate.month() + 1
-        );
+        
+        try {
+            // Получаем ближайший свободный день
+            const nextAvailableDay = await calendarService.getNextAvailableDay();
+            
+            const keyboard = await calendarKeyboard.generateMonthCalendar(
+                currentDate.year(), 
+                currentDate.month() + 1,
+                null,
+                nextAvailableDay
+            );
 
-        await this.bot.sendMessage(chatId, '📅 Выбери дату для записи:', {
-            reply_markup: {
-                inline_keyboard: keyboard
-            }
-        });
+            await this.bot.sendMessage(chatId, '📅 Выбери дату для записи:', {
+                reply_markup: {
+                    inline_keyboard: keyboard
+                }
+            });
+        } catch (error) {
+            console.error('Error showing calendar:', error);
+            await this.bot.sendMessage(chatId, '❌ Ошибка при загрузке календаря.');
+        }
     }
 
     // Показать записи пользователя
@@ -392,16 +409,27 @@ class CallbackHandler {
     // Админские функции
     async showAdminCalendar(chatId) {
         const currentDate = moment.tz(this.timezone);
-        const keyboard = calendarKeyboard.generateMonthCalendar(
-            currentDate.year(), 
-            currentDate.month() + 1
-        );
+        
+        try {
+            // Получаем ближайший свободный день
+            const nextAvailableDay = await calendarService.getNextAvailableDay();
+            
+            const keyboard = await calendarKeyboard.generateMonthCalendar(
+                currentDate.year(), 
+                currentDate.month() + 1,
+                null,
+                nextAvailableDay
+            );
 
-        await this.bot.sendMessage(chatId, '📅 Управление календарем. Выбери дату:', {
-            reply_markup: {
-                inline_keyboard: keyboard
-            }
-        });
+            await this.bot.sendMessage(chatId, '📅 Управление календарем. Выбери дату:', {
+                reply_markup: {
+                    inline_keyboard: keyboard
+                }
+            });
+        } catch (error) {
+            console.error('Error showing admin calendar:', error);
+            await this.bot.sendMessage(chatId, '❌ Ошибка при загрузке календаря.');
+        }
     }
 
     async showAllBookings(chatId) {

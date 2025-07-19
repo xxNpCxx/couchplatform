@@ -281,6 +281,57 @@ class CalendarService {
             throw error;
         }
     }
+
+    // Получение ближайшего свободного дня
+    async getNextAvailableDay(startDate = null) {
+        try {
+            const start = startDate ? moment.tz(startDate, this.timezone) : moment.tz(this.timezone);
+            const endDate = start.clone().add(30, 'days'); // Ищем в течение 30 дней
+            
+            console.log(`🔍 Поиск ближайшего свободного дня с ${start.format('YYYY-MM-DD')}`);
+            
+            // Получаем все доступные слоты в диапазоне дат
+            const result = await db.query(`
+                SELECT DISTINCT s.date, s.start_time, s.end_time
+                FROM ${this.tablePrefix}available_slots s
+                LEFT JOIN ${this.tablePrefix}consultations c ON s.id = c.slot_id AND c.status = 'confirmed'
+                WHERE s.date >= $1 AND s.date <= $2 
+                AND s.is_available = true
+                AND c.id IS NULL
+                ORDER BY s.date, s.start_time
+                LIMIT 1
+            `, [start.format('YYYY-MM-DD'), endDate.format('YYYY-MM-DD')]);
+            
+            if (result.rows.length > 0) {
+                const nextDay = result.rows[0];
+                console.log(`✅ Найден ближайший свободный день: ${nextDay.date}`);
+                return nextDay.date;
+            }
+            
+            console.log('❌ Свободных дней не найдено');
+            return null;
+        } catch (error) {
+            console.error('❌ Error getting next available day:', error);
+            return null;
+        }
+    }
+
+    // Получение количества доступных слотов для даты
+    async getAvailableSlotsCount(date) {
+        try {
+            const result = await db.query(`
+                SELECT COUNT(*) as count
+                FROM ${this.tablePrefix}available_slots s
+                LEFT JOIN ${this.tablePrefix}consultations c ON s.id = c.slot_id AND c.status = 'confirmed'
+                WHERE s.date = $1 AND s.is_available = true AND c.id IS NULL
+            `, [date]);
+            
+            return parseInt(result.rows[0].count);
+        } catch (error) {
+            console.error('Error getting available slots count:', error);
+            return 0;
+        }
+    }
 }
 
 module.exports = new CalendarService(); 
