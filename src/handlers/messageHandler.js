@@ -347,8 +347,8 @@ ${userState.notes ? `📝 Комментарий: ${userState.notes}` : ''}
             }
         });
 
-        // Затем отправляем reply клавиатуру без лишнего текста
-        await this.bot.sendMessage(chatId, ' ', {
+        // Затем отправляем reply клавиатуру с валидным текстом
+        await this.bot.sendMessage(chatId, 'Используй кнопки ниже для навигации:', {
             reply_markup: replyKeyboard
         });
     }

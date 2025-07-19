@@ -42,6 +42,47 @@ async handleUpdate(update) {
 - **Event handlers** только для process events (SIGINT, SIGTERM, error)
 - **Одна обработка** = одно сообщение
 
+### 🚨 КРИТИЧЕСКИ ВАЖНО: Telegram API требования
+
+#### ❌ НЕ ДЕЛАЙ - Пустой текст
+```javascript
+// ❌ НЕПРАВИЛЬНО - Telegram API ошибка 400
+await bot.sendMessage(chatId, '', {
+    reply_markup: { keyboard: [...] }
+});
+
+await bot.sendMessage(chatId, ' ', {
+    reply_markup: { keyboard: [...] }
+});
+
+await bot.sendMessage(chatId, '   ', {
+    reply_markup: { keyboard: [...] }
+});
+```
+
+#### ✅ ПРАВИЛЬНО - Валидный текст
+```javascript
+// ✅ ПРАВИЛЬНО - Текст не пустой
+await bot.sendMessage(chatId, 'Меню:', {
+    reply_markup: { keyboard: [...] }
+});
+
+await bot.sendMessage(chatId, 'Выберите действие:', {
+    reply_markup: { keyboard: [...] }
+});
+
+await bot.sendMessage(chatId, 'Используй кнопки ниже:', {
+    reply_markup: { keyboard: [...] }
+});
+```
+
+#### 📏 Правила для текста сообщений:
+- **Текст ОБЯЗАТЕЛЬНО** должен быть не пустым
+- **НЕ используй** только пробелы как текст
+- **Минимум 1 символ** (буква, цифра, эмодзи)
+- **Осмысленный текст** для лучшего UX
+- **Проверяй** длину текста перед отправкой
+
 ## 🚨 КРИТИЧЕСКИ ВАЖНО: Навигация и UX
 
 ### ❌ НЕ ДЕЛАЙ - Бесконтрольный вызов меню
