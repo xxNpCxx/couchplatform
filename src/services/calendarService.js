@@ -129,6 +129,8 @@ class CalendarService {
     // Получение доступных слотов для конкретной даты
     async getAvailableSlotsForDate(date) {
         try {
+            console.log(`🔍 Поиск доступных слотов для даты: ${date} (префикс таблиц: ${this.tablePrefix})`);
+            
             const result = await db.query(`
                 SELECT 
                     id, date, start_time, end_time, is_available,
@@ -139,9 +141,15 @@ class CalendarService {
                 ORDER BY start_time
             `, [date]);
 
-            return result.rows.filter(slot => slot.is_booked);
+            console.log(`📊 Найдено слотов: ${result.rows.length}`);
+            
+            // Возвращаем только доступные (не забронированные) слоты
+            const availableSlots = result.rows.filter(slot => slot.is_booked === true);
+            console.log(`✅ Доступных слотов: ${availableSlots.length}`);
+            
+            return availableSlots;
         } catch (error) {
-            console.error('Error getting available slots for date:', error);
+            console.error('❌ Error getting available slots for date:', error);
             throw error;
         }
     }

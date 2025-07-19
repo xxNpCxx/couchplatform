@@ -54,6 +54,13 @@ class ConsultationBot {
         try {
             const tablePrefix = process.env.TABLE_PREFIX || 'consultation_';
             
+            console.log(`🗄️ Проверка подключения к базе данных...`);
+            console.log(`📋 Используемый префикс таблиц: ${tablePrefix}`);
+            
+            // Проверяем подключение к базе данных
+            await db.query('SELECT 1');
+            console.log('✅ Подключение к базе данных успешно');
+            
             // Проверяем существование таблиц
             const checkResult = await db.query(`
                 SELECT EXISTS (

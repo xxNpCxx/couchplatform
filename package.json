@@ -7,7 +7,8 @@
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
     "migrate": "node src/database/migrate.js",
-    "init-db": "node scripts/init-db.js"
+    "init-db": "node scripts/init-db.js",
+    "test-db": "node scripts/test-db.js"
   },
   "keywords": ["telegram", "bot", "consultation", "calendar"],
   "author": "Vasilij",

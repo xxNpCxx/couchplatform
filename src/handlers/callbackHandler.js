@@ -70,8 +70,20 @@ class CallbackHandler {
             );
 
         } catch (error) {
-            console.error('Error handling date selection:', error);
-            await this.bot.sendMessage(chatId, '❌ Ошибка при загрузке временных слотов.');
+            console.error('❌ Error handling date selection:', error);
+            
+            // Более подробное сообщение об ошибке
+            let errorMessage = '❌ Ошибка при загрузке временных слотов.';
+            
+            if (error.message.includes('relation') && error.message.includes('does not exist')) {
+                errorMessage = '❌ Таблицы базы данных не найдены. Проверьте настройки.';
+            } else if (error.message.includes('connection')) {
+                errorMessage = '❌ Ошибка подключения к базе данных.';
+            } else if (error.message.includes('permission')) {
+                errorMessage = '❌ Ошибка прав доступа к базе данных.';
+            }
+            
+            await this.bot.sendMessage(chatId, errorMessage);
         }
     }
 
