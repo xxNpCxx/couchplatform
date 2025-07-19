@@ -111,12 +111,12 @@ class CalendarService {
 
             const result = await db.query(`
                 SELECT 
-                    id, date, start_time, end_time, is_available,
-                    CASE WHEN c.id IS NOT NULL THEN false ELSE is_available END as is_booked
+                    s.id, s.date, s.start_time, s.end_time, s.is_available,
+                    CASE WHEN c.id IS NOT NULL THEN false ELSE s.is_available END as is_booked
                 FROM ${this.tablePrefix}available_slots s
                 LEFT JOIN ${this.tablePrefix}consultations c ON s.id = c.slot_id AND c.status = 'confirmed'
-                WHERE date >= $1 AND date <= $2
-                ORDER BY date, start_time
+                WHERE s.date >= $1 AND s.date <= $2
+                ORDER BY s.date, s.start_time
             `, [startDate.format('YYYY-MM-DD'), endDate.format('YYYY-MM-DD')]);
 
             return result.rows;
@@ -133,18 +133,18 @@ class CalendarService {
             
             const result = await db.query(`
                 SELECT 
-                    id, date, start_time, end_time, is_available,
-                    CASE WHEN c.id IS NOT NULL THEN false ELSE is_available END as is_booked
+                    s.id, s.date, s.start_time, s.end_time, s.is_available,
+                    CASE WHEN c.id IS NOT NULL THEN false ELSE s.is_available END as is_booked
                 FROM ${this.tablePrefix}available_slots s
                 LEFT JOIN ${this.tablePrefix}consultations c ON s.id = c.slot_id AND c.status = 'confirmed'
-                WHERE date = $1 AND is_available = true
-                ORDER BY start_time
+                WHERE s.date = $1 AND s.is_available = true
+                ORDER BY s.start_time
             `, [date]);
 
             console.log(`📊 Найдено слотов: ${result.rows.length}`);
             
             // Возвращаем только доступные (не забронированные) слоты
-            const availableSlots = result.rows.filter(slot => slot.is_booked === true);
+            const availableSlots = result.rows.filter(slot => slot.is_booked !== false);
             console.log(`✅ Доступных слотов: ${availableSlots.length}`);
             
             return availableSlots;
