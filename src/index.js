@@ -1,5 +1,7 @@
 require('dotenv').config();
 const TelegramBot = require('node-telegram-bot-api');
+const config = require('./config/production');
+const logger = require('./utils/logger');
 const MessageHandler = require('./handlers/messageHandler');
 const CallbackHandler = require('./handlers/callbackHandler');
 const db = require('./database/connection');
@@ -20,22 +22,22 @@ class ConsultationBot {
     // Инициализация бота
     async init() {
         try {
-            // Проверяем наличие токена
-            if (!process.env.TELEGRAM_BOT_TOKEN) {
-                throw new Error('TELEGRAM_BOT_TOKEN не установлен в переменных окружения');
-            }
+            // Валидируем конфигурацию
+            config.validate();
+            
+            logger.info('Начинаем инициализацию бота');
 
             // Проверяем, не запущен ли уже экземпляр бота
-            console.log('🔒 Проверка экземпляра бота...');
+            logger.info('Проверка экземпляра бота');
             this.instanceChecker = new InstanceChecker();
             this.instanceChecker.checkAndLock();
 
             // Проверяем и создаем таблицы базы данных
-            console.log('🗄️ Проверка базы данных...');
+            logger.info('Проверка базы данных');
             await this.checkAndCreateTables();
 
             // Создаем экземпляр бота для webhook
-            this.bot = new TelegramBot(process.env.TELEGRAM_BOT_TOKEN, {
+            this.bot = new TelegramBot(config.TELEGRAM_BOT_TOKEN, {
                 parse_mode: 'HTML',
                 request: {
                     timeout: 30000,
@@ -48,7 +50,7 @@ class ConsultationBot {
             this.messageHandler = new MessageHandler(this.bot);
             this.callbackHandler = new CallbackHandler(this.bot, this.messageHandler);
 
-            console.log('✅ Telegram бот инициализирован');
+            logger.success('Telegram бот инициализирован');
 
             // Настраиваем обработчики событий
             this.setupEventHandlers();
@@ -57,10 +59,10 @@ class ConsultationBot {
             await this.startWebhookServer();
 
             this.isRunning = true;
-            console.log('🚀 Бот запущен и готов к работе через webhook');
+            logger.success('Бот запущен и готов к работе через webhook');
 
         } catch (error) {
-            console.error('❌ Ошибка инициализации бота:', error);
+            logger.error('Ошибка инициализации бота', { error: error.message, stack: error.stack });
             throw error;
         }
     }

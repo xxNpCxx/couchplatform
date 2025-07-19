@@ -1,34 +1,50 @@
 const express = require('express');
+const helmet = require('helmet');
+const compression = require('compression');
+const config = require('./config/production');
+const logger = require('./utils/logger');
 
 class WebhookServer {
     constructor(botInstance) {
         this.app = express();
         this.bot = botInstance;
-        this.port = process.env.PORT || 3000;
+        this.port = config.PORT;
         this.isRunning = false;
         this.webhookPath = '/webhook';
     }
 
     // Инициализация сервера
     init() {
+        // Security middleware
+        this.app.use(helmet({
+            contentSecurityPolicy: false, // Отключаем для Telegram webhook
+            crossOriginEmbedderPolicy: false
+        }));
+        
+        // Compression middleware
+        this.app.use(compression());
+        
         // Middleware для парсинга JSON
-        this.app.use(express.json());
-        this.app.use(express.urlencoded({ extended: true }));
+        this.app.use(express.json({ limit: '10mb' }));
+        this.app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
         // Middleware для логирования запросов
         this.app.use((req, res, next) => {
-            console.log(`🌐 HTTP ${req.method} ${req.path} - ${new Date().toISOString()}`);
+            logger.webhook(`${req.method} ${req.path}`, {
+                ip: req.ip,
+                userAgent: req.get('User-Agent')
+            });
             next();
         });
 
         // Webhook endpoint для Telegram
         this.app.post(this.webhookPath, async (req, res) => {
             try {
-                console.log('📨 Получен webhook от Telegram');
+                logger.webhook('Получен webhook от Telegram', { body: req.body });
                 await this.bot.handleUpdate(req.body);
                 res.status(200).json({ ok: true });
             } catch (error) {
-                console.error('❌ Ошибка обработки webhook:', error);
+                logger.error('Ошибка обработки webhook', { error: error.message, stack: error.stack });
                 res.status(500).json({ error: 'Webhook processing failed' });
             }
         });
@@ -44,7 +60,7 @@ class WebhookServer {
                     res.status(503).json(healthStatus);
                 }
             } catch (error) {
-                console.error('❌ Health check error:', error);
+                logger.error('Health check error', { error: error.message, stack: error.stack });
                 res.status(503).json({
                     status: 'unhealthy',
                     timestamp: new Date().toISOString(),
@@ -61,6 +77,7 @@ class WebhookServer {
                 version: '1.1.0',
                 status: 'running',
                 mode: 'webhook',
+                environment: config.NODE_ENV,
                 timestamp: new Date().toISOString(),
                 endpoints: {
                     webhook: this.webhookPath,
@@ -81,7 +98,12 @@ class WebhookServer {
 
         // Error handler
         this.app.use((error, req, res, next) => {
-            console.error('❌ HTTP Server Error:', error);
+            logger.error('HTTP Server Error', { 
+                error: error.message, 
+                stack: error.stack,
+                path: req.path,
+                method: req.method
+            });
             res.status(500).json({
                 error: 'Internal server error',
                 timestamp: new Date().toISOString()
@@ -123,20 +145,20 @@ class WebhookServer {
             try {
                 this.server = this.app.listen(this.port, async () => {
                     this.isRunning = true;
-                    console.log(`🌐 HTTP сервер запущен на порту ${this.port}`);
-                    console.log(`🔗 Health check: http://localhost:${this.port}/health`);
-                    console.log(`🔗 Webhook: http://localhost:${this.port}${this.webhookPath}`);
+                    logger.success(`HTTP сервер запущен на порту ${this.port}`);
+                    logger.info(`Health check: http://localhost:${this.port}/health`);
+                    logger.info(`Webhook: http://localhost:${this.port}${this.webhookPath}`);
                     
                     resolve();
                 });
 
                 this.server.on('error', (error) => {
-                    console.error('❌ HTTP Server error:', error);
+                    logger.error('HTTP Server error', { error: error.message, stack: error.stack });
                     reject(error);
                 });
 
             } catch (error) {
-                console.error('❌ Failed to start HTTP server:', error);
+                logger.error('Failed to start HTTP server', { error: error.message, stack: error.stack });
                 reject(error);
             }
         });
@@ -148,7 +170,7 @@ class WebhookServer {
             if (this.server && this.isRunning) {
                 this.server.close(() => {
                     this.isRunning = false;
-                    console.log('✅ HTTP сервер остановлен');
+                    logger.success('HTTP сервер остановлен');
                     resolve();
                 });
             } else {

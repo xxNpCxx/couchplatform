@@ -45,10 +45,15 @@ jspm_packages/
 
 # dotenv environment variables file
 .env
+.env.test
+.env.production
+.env.local
+.env.development
 
 # IDE files
 .vscode/
 .idea/
+.cursor/
 *.swp
 *.swo
 *~
@@ -67,4 +72,7 @@ tmp/
 temp/
 
 # Bot instance lock file
-bot-instance.lock 
+bot-instance.lock
+
+# Production files
+docker-compose.override.yml 
