@@ -157,12 +157,26 @@ class CallbackHandler {
         
         // Устанавливаем состояние пользователя для сбора данных
         this.messageHandler.setUserState(userId, {
-            type: 'waiting_name',
+            type: 'waiting_contact',
             slotId: slotId
         });
 
+        // Создаем клавиатуру с кнопкой для отправки контакта
+        const contactKeyboard = {
+            keyboard: [
+                [{
+                    text: '📱 Отправить мой контакт',
+                    request_contact: true
+                }]
+            ],
+            resize_keyboard: true,
+            one_time_keyboard: true
+        };
+
         await this.bot.sendMessage(chatId, 
-            '👤 Введи свое имя (минимум 2 символа):');
+            '👤 Для завершения записи нужно получить твои данные.\n\nНажми кнопку ниже, чтобы автоматически отправить имя и номер телефона:', {
+            reply_markup: contactKeyboard
+        });
     }
 
     // Обработка отмены бронирования

@@ -123,6 +123,12 @@ class MessageHandler {
             return;
         }
 
+        // Проверяем, есть ли контакт в сообщении
+        if (msg.contact) {
+            await this.bot.sendMessage(chatId, '❌ Контакт можно отправить только при записи на консультацию.');
+            return;
+        }
+
         // Обработка обычных текстовых сообщений
         switch (text.toLowerCase()) {
             case 'меню':
@@ -148,6 +154,9 @@ class MessageHandler {
         const text = msg.text;
 
         switch (state.type) {
+            case 'waiting_contact':
+                await this.handleContactInput(msg);
+                break;
             case 'waiting_name':
                 await this.handleNameInput(msg, text);
                 break;
@@ -167,6 +176,41 @@ class MessageHandler {
                 this.userStates.delete(userId);
                 await this.bot.sendMessage(chatId, 'Произошла ошибка. Попробуй снова.');
         }
+    }
+
+    // Обработка ввода контакта
+    async handleContactInput(msg) {
+        const chatId = msg.chat.id;
+        const userId = msg.from.id;
+
+        // Проверяем, что это контакт
+        if (!msg.contact) {
+            await this.bot.sendMessage(chatId, '❌ Пожалуйста, используй кнопку "📱 Отправить мой контакт" для отправки данных.');
+            return;
+        }
+
+        // Проверяем, что контакт принадлежит пользователю
+        if (msg.contact.user_id !== userId) {
+            await this.bot.sendMessage(chatId, '❌ Можно отправлять только свой контакт.');
+            return;
+        }
+
+        const userState = this.userStates.get(userId);
+        userState.userName = msg.contact.first_name || 'Пользователь';
+        if (msg.contact.last_name) {
+            userState.userName += ` ${msg.contact.last_name}`;
+        }
+        userState.userPhone = msg.contact.phone_number;
+        userState.type = 'waiting_notes';
+        this.userStates.set(userId, userState);
+
+        // Убираем клавиатуру с контактом
+        await this.bot.sendMessage(chatId, 
+            '✅ Данные получены!\n\n📝 Хочешь добавить комментарий к записи? (или напиши "нет" для пропуска):', {
+            reply_markup: {
+                remove_keyboard: true
+            }
+        });
     }
 
     // Обработка ввода имени
