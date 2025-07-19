@@ -115,7 +115,7 @@ class MessageHandler {
         const userId = msg.from.id;
         const text = msg.text;
 
-        // Проверяем состояние пользователя
+        // Проверяем состояние пользователя ПЕРВЫМ
         const userState = this.userStates.get(userId);
         
         if (userState) {
@@ -123,7 +123,7 @@ class MessageHandler {
             return;
         }
 
-        // Проверяем, есть ли контакт в сообщении
+        // Проверяем, есть ли контакт в сообщении (только если нет состояния)
         if (msg.contact) {
             await this.bot.sendMessage(chatId, '❌ Контакт можно отправить только при записи на консультацию.');
             return;
@@ -153,26 +153,40 @@ class MessageHandler {
         const userId = msg.from.id;
         const text = msg.text;
 
+        console.log('🔄 Обработка состояния пользователя:', {
+            userId,
+            stateType: state.type,
+            hasContact: !!msg.contact,
+            text: text?.substring(0, 50) // Логируем только первые 50 символов
+        });
+
         switch (state.type) {
             case 'waiting_contact':
+                console.log('📱 Переходим к обработке контакта');
                 await this.handleContactInput(msg);
                 break;
             case 'waiting_name':
+                console.log('👤 Переходим к обработке имени');
                 await this.handleNameInput(msg, text);
                 break;
             case 'waiting_phone':
+                console.log('📱 Переходим к обработке телефона');
                 await this.handlePhoneInput(msg, text);
                 break;
             case 'waiting_notes':
+                console.log('📝 Переходим к обработке комментария');
                 await this.handleNotesInput(msg, text);
                 break;
             case 'admin_working_hours':
+                console.log('⏰ Переходим к обработке рабочих часов');
                 await this.handleAdminWorkingHours(msg, text);
                 break;
             case 'admin_duration':
+                console.log('⏱️ Переходим к обработке длительности');
                 await this.handleAdminDuration(msg, text);
                 break;
             default:
+                console.log('❌ Неизвестное состояние:', state.type);
                 this.userStates.delete(userId);
                 await this.bot.sendMessage(chatId, 'Произошла ошибка. Попробуй снова.');
         }
@@ -183,19 +197,37 @@ class MessageHandler {
         const chatId = msg.chat.id;
         const userId = msg.from.id;
 
+        console.log('📱 Обработка контакта:', {
+            userId,
+            contact: msg.contact,
+            userState: this.userStates.get(userId)
+        });
+
         // Проверяем, что это контакт
         if (!msg.contact) {
+            console.log('❌ Нет контакта в сообщении');
             await this.bot.sendMessage(chatId, '❌ Пожалуйста, используй кнопку "📱 Отправить мой контакт" для отправки данных.');
             return;
         }
 
         // Проверяем, что контакт принадлежит пользователю
         if (msg.contact.user_id !== userId) {
+            console.log('❌ Контакт не принадлежит пользователю:', {
+                contactUserId: msg.contact.user_id,
+                messageUserId: userId
+            });
             await this.bot.sendMessage(chatId, '❌ Можно отправлять только свой контакт.');
             return;
         }
 
         const userState = this.userStates.get(userId);
+        if (!userState) {
+            console.log('❌ Нет состояния пользователя');
+            await this.bot.sendMessage(chatId, '❌ Произошла ошибка. Начни запись заново.');
+            return;
+        }
+
+        console.log('✅ Контакт валиден, сохраняем данные');
         userState.userName = msg.contact.first_name || 'Пользователь';
         if (msg.contact.last_name) {
             userState.userName += ` ${msg.contact.last_name}`;
@@ -203,6 +235,8 @@ class MessageHandler {
         userState.userPhone = msg.contact.phone_number;
         userState.type = 'waiting_notes';
         this.userStates.set(userId, userState);
+
+        console.log('📝 Переходим к вводу комментария');
 
         // Убираем клавиатуру с контактом
         await this.bot.sendMessage(chatId, 
@@ -438,6 +472,10 @@ ${consultation.notes ? `📝 Комментарий: ${consultation.notes}` : ''
 
     // Установить состояние пользователя
     setUserState(userId, state) {
+        console.log('💾 Установка состояния пользователя:', {
+            userId,
+            state
+        });
         this.userStates.set(userId, state);
     }
 

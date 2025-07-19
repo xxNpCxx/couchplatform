@@ -155,11 +155,19 @@ class CallbackHandler {
     async handleBookingConfirmation(chatId, userId, data) {
         const slotId = data.replace('confirm_booking_', '');
         
+        console.log('✅ Подтверждение бронирования:', {
+            userId,
+            slotId,
+            data
+        });
+        
         // Устанавливаем состояние пользователя для сбора данных
         this.messageHandler.setUserState(userId, {
             type: 'waiting_contact',
             slotId: slotId
         });
+
+        console.log('📱 Состояние установлено, отправляем клавиатуру с контактом');
 
         // Создаем клавиатуру с кнопкой для отправки контакта
         const contactKeyboard = {
@@ -177,6 +185,8 @@ class CallbackHandler {
             '👤 Для завершения записи нужно получить твои данные.\n\nНажми кнопку ниже, чтобы автоматически отправить имя и номер телефона:', {
             reply_markup: contactKeyboard
         });
+        
+        console.log('📤 Сообщение с клавиатурой контакта отправлено');
     }
 
     // Обработка отмены бронирования
