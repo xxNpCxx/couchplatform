@@ -270,7 +270,11 @@ class CallbackHandler {
             default:
                 if (data.startsWith('back_to_slots_')) {
                     const slotId = data.replace('back_to_slots_', '');
-                    await this.handleSlotSelection(chatId, userId, `slot_${slotId}`, callbackQuery);
+                    // Создаем объект callbackQuery для handleSlotSelection
+                    const fakeCallbackQuery = {
+                        message: { message_id: 0 } // handleSlotSelection не использует message_id
+                    };
+                    await this.handleSlotSelection(chatId, userId, `slot_${slotId}`, fakeCallbackQuery);
                 } else {
                     console.log('Unknown callback data:', data);
                 }
@@ -290,8 +294,8 @@ class CallbackHandler {
             }
         });
 
-        // Отправляем reply клавиатуру без лишнего текста
-        await this.bot.sendMessage(chatId, ' ', {
+        // Отправляем reply клавиатуру с валидным текстом
+        await this.bot.sendMessage(chatId, 'Используй кнопки ниже для навигации:', {
             reply_markup: replyKeyboard
         });
     }
