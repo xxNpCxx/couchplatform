@@ -1,4 +1,7 @@
+// Загружаем переменные окружения
 require('dotenv').config();
+require('../scripts/load-env');
+
 const TelegramBot = require('node-telegram-bot-api');
 const config = require('./config/production');
 const logger = require('./utils/logger');

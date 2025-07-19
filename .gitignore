@@ -50,6 +50,11 @@ jspm_packages/
 .env.local
 .env.development
 
+# Environment files (не коммитим в git)
+env.development
+env.production
+env.testing
+
 # IDE files
 .vscode/
 .idea/

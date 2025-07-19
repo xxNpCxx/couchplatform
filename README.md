@@ -42,13 +42,43 @@ npm install
 
 ### 4. Настройка переменных окружения
 
-Создай файл `.env` на основе `env.example`:
-
+#### Для разработки:
 ```bash
-cp env.example .env
+# Копируем файл окружения для разработки
+cp env.development .env
+
+# Или используем скрипт переключения
+./scripts/switch-env.sh development
+
+# Отредактируйте .env файл с вашими настройками
+nano .env
 ```
 
-Заполни переменные:
+#### Для продакшена:
+```bash
+# Копируем файл окружения для продакшена
+cp env.production .env
+
+# Или используем скрипт переключения
+./scripts/switch-env.sh production
+
+# Отредактируйте .env файл с вашими настройками
+nano .env
+```
+
+#### Для тестирования:
+```bash
+# Копируем файл окружения для тестирования
+cp env.testing .env
+
+# Или используем скрипт переключения
+./scripts/switch-env.sh testing
+
+# Отредактируйте .env файл с вашими настройками
+nano .env
+```
+
+#### Основные переменные для заполнения:
 
 ```env
 # Telegram Bot Configuration
@@ -78,12 +108,61 @@ npm run migrate
 
 ### 6. Запуск бота
 
+#### Для разработки:
 ```bash
-# Продакшн
-npm start
-
-# Разработка (с автоперезагрузкой)
+# Обычный режим разработки
 npm run dev
+
+# Режим отладки с подробными логами
+npm run dev:debug
+
+# Миграции для разработки
+npm run migrate:dev
+```
+
+#### Для продакшена:
+```bash
+# Запуск в продакшене
+npm run prod
+
+# Миграции для продакшена
+npm run migrate
+```
+
+#### Для тестирования:
+```bash
+# Запуск в тестовом окружении
+npm run test:env
+
+# Миграции для тестов
+npm run migrate:test
+```
+
+#### Переключение окружений:
+```bash
+# Показать текущее окружение
+./scripts/switch-env.sh current
+
+# Переключиться на разработку
+./scripts/switch-env.sh development
+
+# Переключиться на продакшен
+./scripts/switch-env.sh production
+
+# Переключиться на тестирование
+./scripts/switch-env.sh testing
+```
+
+#### Управление webhook:
+```bash
+# Настроить webhook
+npm run webhook:setup
+
+# Проверить статус webhook
+npm run webhook:check
+
+# Удалить webhook
+npm run webhook:delete
 ```
 
 ## 🌐 Деплой на Render
@@ -96,6 +175,22 @@ npm run dev
 4. Выбери репозиторий с ботом
 5. Настрой переменные окружения в Render Dashboard
 6. Деплой произойдет автоматически
+
+### ⚠️ Важно: Настройка Webhook
+
+После деплоя **обязательно** настройте webhook:
+
+1. Добавьте переменную в Render:
+   ```
+   WEBHOOK_URL=https://your-app.onrender.com
+   ```
+
+2. Настройте webhook через Telegram API:
+   ```
+   https://api.telegram.org/bot<YOUR_BOT_TOKEN>/setWebhook?url=https://your-app.onrender.com/webhook
+   ```
+
+📖 Подробная инструкция: [QUICK_FIX.md](./QUICK_FIX.md)
 
 ### Webhook Mode:
 

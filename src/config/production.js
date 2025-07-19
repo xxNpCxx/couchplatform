@@ -5,7 +5,6 @@ module.exports = {
     LOG_LEVEL: process.env.LOG_LEVEL || 'info',
     
     // Security settings
-    SESSION_SECRET: process.env.SESSION_SECRET || 'default-secret-change-in-production',
     RATE_LIMIT_WINDOW_MS: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 900000, // 15 minutes
     RATE_LIMIT_MAX_REQUESTS: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100,
     
