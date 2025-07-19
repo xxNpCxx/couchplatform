@@ -258,6 +258,8 @@ ${userState.notes ? `📝 Комментарий: ${userState.notes}` : ''}
 
         // Очищаем состояние пользователя
         this.userStates.delete(userId);
+        
+        // Возвращаемся в главное меню
         await this.showMainMenu(chatId);
     }
 
@@ -335,15 +337,11 @@ ${userState.notes ? `📝 Комментарий: ${userState.notes}` : ''}
 
     // Показать главное меню
     async showMainMenu(chatId) {
-        const menuText = `🎯 Главное меню
-
-Выбери действие:`;
-
         const inlineKeyboard = calendarKeyboard.generateMainInlineKeyboard();
         const replyKeyboard = calendarKeyboard.generateMainReplyKeyboard();
 
         // Сначала отправляем inline клавиатуру
-        await this.bot.sendMessage(chatId, menuText, {
+        await this.bot.sendMessage(chatId, 'Выбери действие:', {
             reply_markup: {
                 inline_keyboard: inlineKeyboard
             }

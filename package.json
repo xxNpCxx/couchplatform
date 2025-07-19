@@ -38,6 +38,8 @@
     "clean": "rm -rf node_modules package-lock.json && npm install",
     "pre-check": "node scripts/pre-install.js",
     "render-build": "node scripts/render-build.js",
+    "check-hours": "node scripts/check-working-hours.js",
+    "test-slots": "node scripts/test-slot-generation.js",
     "setup": "npm run pre-check && npm run migrate"
   },
   "keywords": [
