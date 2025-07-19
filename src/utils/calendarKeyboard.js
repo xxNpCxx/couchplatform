@@ -73,15 +73,19 @@ class CalendarKeyboard {
         
         const navRow = [];
         
-        if (prevMonth.isAfter(moment.tz(this.timezone), 'month')) {
+        // Кнопка "Назад" - всегда показываем, но ограничиваем прошлые месяцы
+        const currentMonth = moment.tz(this.timezone);
+        const minMonth = currentMonth.clone().subtract(1, 'year'); // Можно смотреть на год назад
+        
+        if (prevMonth.isAfter(minMonth)) {
             navRow.push({
-                text: '◀️',
+                text: '◀️ Назад',
                 callback_data: `month_${prevMonth.year()}_${prevMonth.month() + 1}`
             });
         } else {
             navRow.push({
-                text: ' ',
-                callback_data: 'empty'
+                text: '◀️ Назад',
+                callback_data: 'month_limit_reached'
             });
         }
 
@@ -90,15 +94,18 @@ class CalendarKeyboard {
             callback_data: `date_${moment.tz(this.timezone).format('YYYY-MM-DD')}`
         });
 
-        if (nextMonth.isBefore(moment.tz(this.timezone).add(6, 'months'))) {
+        // Кнопка "Вперед" - можно смотреть на 6 месяцев вперед
+        const maxMonth = currentMonth.clone().add(6, 'months');
+        
+        if (nextMonth.isBefore(maxMonth)) {
             navRow.push({
-                text: '▶️',
+                text: 'Вперед ▶️',
                 callback_data: `month_${nextMonth.year()}_${nextMonth.month() + 1}`
             });
         } else {
             navRow.push({
-                text: ' ',
-                callback_data: 'empty'
+                text: 'Вперед ▶️',
+                callback_data: 'month_limit_reached'
             });
         }
 
@@ -142,11 +149,17 @@ class CalendarKeyboard {
             });
         }
 
-        // Кнопка возврата к календарю
-        keyboard.push([{
-            text: '🔙 Назад к календарю',
-            callback_data: 'back_to_calendar'
-        }]);
+        // Кнопки навигации
+        keyboard.push([
+            {
+                text: '🔙 Назад к календарю',
+                callback_data: 'back_to_calendar'
+            },
+            {
+                text: '🏠 Главное меню',
+                callback_data: 'back_to_main'
+            }
+        ]);
 
         return keyboard;
     }
@@ -260,6 +273,10 @@ class CalendarKeyboard {
             [{
                 text: 'ℹ️ Информация',
                 callback_data: 'info'
+            }],
+            [{
+                text: '🔙 Главное меню',
+                callback_data: 'back_to_main'
             }]
         ];
     }

@@ -249,8 +249,17 @@ class CallbackHandler {
             case 'no_bookings':
                 await this.bot.sendMessage(chatId, '❌ У вас нет активных записей.');
                 break;
+            case 'month_limit_reached':
+                await this.bot.sendMessage(chatId, '⚠️ Достигнут лимит навигации по месяцам.');
+                break;
+            case 'calendar_header':
+            case 'date_header':
+            case 'weekday':
+            case 'empty':
+                // Игнорируем служебные callback
+                break;
             default:
-                // Игнорируем неизвестные callback
+                console.log('Unknown callback data:', data);
                 break;
         }
     }
