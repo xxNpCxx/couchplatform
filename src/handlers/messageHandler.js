@@ -39,8 +39,8 @@ class MessageHandler {
             }
         });
 
-        // Затем отправляем reply клавиатуру
-        await this.bot.sendMessage(chatId, 'Используй кнопку "🏠 Главное меню" для возврата:', {
+        // Затем отправляем reply клавиатуру без лишнего текста
+        await this.bot.sendMessage(chatId, ' ', {
             reply_markup: replyKeyboard
         });
     }
@@ -347,8 +347,8 @@ ${userState.notes ? `📝 Комментарий: ${userState.notes}` : ''}
             }
         });
 
-        // Затем отправляем reply клавиатуру
-        await this.bot.sendMessage(chatId, 'Используй кнопку "🏠 Главное меню" для возврата:', {
+        // Затем отправляем reply клавиатуру без лишнего текста
+        await this.bot.sendMessage(chatId, ' ', {
             reply_markup: replyKeyboard
         });
     }

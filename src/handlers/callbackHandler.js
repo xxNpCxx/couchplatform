@@ -280,13 +280,16 @@ class CallbackHandler {
         const inlineKeyboard = calendarKeyboard.generateMainInlineKeyboard();
         const replyKeyboard = calendarKeyboard.generateMainReplyKeyboard();
 
+        // Отправляем inline клавиатуру
         await this.bot.sendMessage(chatId, 'Выбери действие:', {
             reply_markup: {
-                inline_keyboard: inlineKeyboard,
-                keyboard: replyKeyboard.keyboard,
-                resize_keyboard: replyKeyboard.resize_keyboard,
-                one_time_keyboard: replyKeyboard.one_time_keyboard
+                inline_keyboard: inlineKeyboard
             }
+        });
+
+        // Отправляем reply клавиатуру без лишнего текста
+        await this.bot.sendMessage(chatId, ' ', {
+            reply_markup: replyKeyboard
         });
     }
 
