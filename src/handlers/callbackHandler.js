@@ -127,11 +127,22 @@ class CallbackHandler {
 
             const dateText = this.formatRussianDate(slot.date);
             const timeText = `${slot.start_time} - ${slot.end_time}`;
-            
-            // Вычисляем длительность
-            const startTime = moment.tz(`${slot.date} ${slot.start_time}`, this.timezone);
-            const endTime = moment.tz(`${slot.date} ${slot.end_time}`, this.timezone);
-            const durationMinutes = endTime.diff(startTime, 'minutes');
+
+            // Вычисляем длительность безопасно (работает и для HH:mm, и для HH:mm:ss)
+            const parseTimeParts = (timeStr) => {
+                const parts = String(timeStr).split(':');
+                const hours = parseInt(parts[0], 10);
+                const minutes = parseInt(parts[1], 10);
+                const isValidTime = Number.isInteger(hours) && Number.isInteger(minutes);
+                return { hours, minutes, isValidTime };
+            };
+
+            const startParts = parseTimeParts(slot.start_time);
+            const endParts = parseTimeParts(slot.end_time);
+            const isTimesParsable = startParts.isValidTime && endParts.isValidTime;
+            const durationMinutes = isTimesParsable
+                ? (endParts.hours * 60 + endParts.minutes) - (startParts.hours * 60 + startParts.minutes)
+                : NaN;
 
             const confirmationText = `📅 Подтверждение записи
 
@@ -394,11 +405,22 @@ class CallbackHandler {
             bookings.forEach((booking, index) => {
                 const dateText = moment.tz(booking.date, this.timezone).format('DD.MM.YYYY');
                 const timeText = `${booking.start_time} - ${booking.end_time}`;
-                
-                // Вычисляем длительность
-                const startTime = moment.tz(`${booking.date} ${booking.start_time}`, this.timezone);
-                const endTime = moment.tz(`${booking.date} ${booking.end_time}`, this.timezone);
-                const durationMinutes = endTime.diff(startTime, 'minutes');
+
+                // Вычисляем длительность безопасно (работает и для HH:mm, и для HH:mm:ss)
+                const parseTimeParts = (timeStr) => {
+                    const parts = String(timeStr).split(':');
+                    const hours = parseInt(parts[0], 10);
+                    const minutes = parseInt(parts[1], 10);
+                    const isValidTime = Number.isInteger(hours) && Number.isInteger(minutes);
+                    return { hours, minutes, isValidTime };
+                };
+
+                const startParts = parseTimeParts(booking.start_time);
+                const endParts = parseTimeParts(booking.end_time);
+                const isTimesParsable = startParts.isValidTime && endParts.isValidTime;
+                const durationMinutes = isTimesParsable
+                    ? (endParts.hours * 60 + endParts.minutes) - (startParts.hours * 60 + startParts.minutes)
+                    : NaN;
                 
                 bookingsText += `${index + 1}. 📅 ${dateText} 🕐 ${timeText} (${durationMinutes} мин)\n`;
                 if (booking.notes) {
@@ -535,11 +557,22 @@ class CallbackHandler {
             bookings.forEach((booking, index) => {
                 const dateText = moment.tz(booking.date, this.timezone).format('DD.MM.YYYY');
                 const timeText = `${booking.start_time} - ${booking.end_time}`;
-                
-                // Вычисляем длительность
-                const startTime = moment.tz(`${booking.date} ${booking.start_time}`, this.timezone);
-                const endTime = moment.tz(`${booking.date} ${booking.end_time}`, this.timezone);
-                const durationMinutes = endTime.diff(startTime, 'minutes');
+
+                // Вычисляем длительность безопасно (работает и для HH:mm, и для HH:mm:ss)
+                const parseTimeParts = (timeStr) => {
+                    const parts = String(timeStr).split(':');
+                    const hours = parseInt(parts[0], 10);
+                    const minutes = parseInt(parts[1], 10);
+                    const isValidTime = Number.isInteger(hours) && Number.isInteger(minutes);
+                    return { hours, minutes, isValidTime };
+                };
+
+                const startParts = parseTimeParts(booking.start_time);
+                const endParts = parseTimeParts(booking.end_time);
+                const isTimesParsable = startParts.isValidTime && endParts.isValidTime;
+                const durationMinutes = isTimesParsable
+                    ? (endParts.hours * 60 + endParts.minutes) - (startParts.hours * 60 + startParts.minutes)
+                    : NaN;
                 
                 const status = booking.status === 'confirmed' ? '✅' : '❌';
                 const username = booking.username ? `@${booking.username}` : 'Без username';
