@@ -2,6 +2,7 @@ const express = require('express');
 const helmet = require('helmet');
 const compression = require('compression');
 const config = require('./config/production');
+const rateLimit = require('express-rate-limit');
 const logger = require('./utils/logger');
 
 class WebhookServer {
@@ -15,6 +16,9 @@ class WebhookServer {
 
     // Инициализация сервера
     init() {
+        // Доверяем заголовкам прокси (нужно для корректной работы rate-limit с X-Forwarded-For)
+        this.app.set('trust proxy', true);
+
         // Security middleware
         this.app.use(helmet({
             contentSecurityPolicy: false, // Отключаем для Telegram webhook
@@ -27,6 +31,15 @@ class WebhookServer {
         // Middleware для парсинга JSON
         this.app.use(express.json({ limit: '10mb' }));
         this.app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+        // Rate limiting для webhook
+        const limiter = rateLimit({
+            windowMs: (parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 900000),
+            max: (parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100),
+            standardHeaders: true,
+            legacyHeaders: false
+        });
+        this.app.use(this.webhookPath, limiter);
 
         // Middleware для логирования запросов
         this.app.use((req, res, next) => {

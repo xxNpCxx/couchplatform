@@ -5,6 +5,10 @@
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
+    "start:dist": "NODE_ENV=production node dist/index.js",
+    "build": "tsc",
+    "dev:ts": "NODE_ENV=development ts-node-dev --respawn --transpile-only src/index.ts",
+    "e2e:webhook": "NODE_ENV=development ts-node-dev --respawn --transpile-only scripts/e2e-webhook-sim.ts",
     "dev": "NODE_ENV=development nodemon src/index.js",
     "dev:debug": "NODE_ENV=development DEBUG=* nodemon src/index.js",
     "prod": "NODE_ENV=production node src/index.js",
@@ -31,7 +35,7 @@
     "update-version-files": "node scripts/update-version.js",
     "release": "npm run test && npm run version:minor && git push origin main --tags",
     "preinstall": "node scripts/render-build.js",
-    "postinstall": "npm run migrate",
+    "postinstall": "node -e \"if(process.env.RENDER){process.exit(0)}else{process.exit(1)}\" && npm run migrate || echo 'Skipping migrations locally (RENDER not set)';",
     "audit:fix": "npm audit fix",
     "deps:check": "npm outdated",
     "deps:update": "npm update",
@@ -59,13 +63,26 @@
     "compression": "1.8.1",
     "dotenv": "16.6.1",
     "express": "4.21.2",
+    "express-rate-limit": "^7.5.1",
     "helmet": "7.2.0",
+    "localtunnel": "^2.0.2",
     "moment-timezone": "0.5.48",
     "node-telegram-bot-api": "0.66.0",
-    "pg": "8.16.3"
+    "pg": "8.16.3",
+    "zod": "3.23.8"
   },
   "devDependencies": {
-    "nodemon": "3.0.2"
+    "@types/compression": "1.7.5",
+    "@types/express": "4.17.21",
+    "@types/helmet": "4.0.0",
+    "@types/moment-timezone": "0.5.30",
+    "@types/node": "20.12.12",
+    "@types/node-telegram-bot-api": "0.64.6",
+    "@types/pg": "8.10.9",
+    "nodemon": "3.0.2",
+    "ts-node": "10.9.2",
+    "ts-node-dev": "2.0.0",
+    "typescript": "5.6.3"
   },
   "engines": {
     "node": ">=18.0.0",

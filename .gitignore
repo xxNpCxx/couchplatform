@@ -81,3 +81,7 @@ bot-instance.lock
 
 # Production files
 docker-compose.override.yml 
+dist/
+# Local tunnel artifacts
+tunnel-url.txt
+tunnel.log

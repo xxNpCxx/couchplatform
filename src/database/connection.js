@@ -9,9 +9,16 @@ class DatabaseConnection {
 
     init() {
         try {
+            const shouldUseSSL = (() => {
+                const url = process.env.DATABASE_URL || '';
+                if (/sslmode=require/i.test(url)) return true;
+                const pgssl = (process.env.PGSSLMODE || '').toLowerCase();
+                return pgssl === 'require' || pgssl === 'required' || pgssl === 'true' || pgssl === '1';
+            })();
+
             this.pool = new Pool({
                 connectionString: process.env.DATABASE_URL,
-                ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
+                ssl: (shouldUseSSL || process.env.NODE_ENV === 'production') ? { rejectUnauthorized: false } : false,
                 max: 20,
                 idleTimeoutMillis: 30000,
                 connectionTimeoutMillis: 2000,

@@ -10,7 +10,7 @@ class CalendarKeyboard {
         const keyboard = [];
         const currentDate = moment.tz(`${year}-${month.toString().padStart(2, '0')}-01`, this.timezone);
         const daysInMonth = currentDate.daysInMonth();
-        const firstDayOfWeek = currentDate.day();
+        const firstDayOfWeek = currentDate.isoWeekday() - 1; // Понедельник=0, Воскресенье=6
         const today = moment.tz(this.timezone);
         
         // Заголовок с месяцем и годом

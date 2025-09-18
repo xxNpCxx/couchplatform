@@ -12,7 +12,7 @@ async function generateTestCalendar(year, month, nextAvailableDay = null) {
     const timezone = 'Europe/Moscow';
     const currentDate = moment.tz(`${year}-${month.toString().padStart(2, '0')}-01`, timezone);
     const daysInMonth = currentDate.daysInMonth();
-    const firstDayOfWeek = currentDate.day();
+    const firstDayOfWeek = currentDate.isoWeekday() - 1; // Понедельник=0, Воскресенье=6
     const today = moment.tz(timezone);
     
     // Заголовок с месяцем и годом
@@ -141,7 +141,7 @@ async function generateTestCalendar(year, month, nextAvailableDay = null) {
 // Функция для отображения календаря в консоли
 function displayCalendar(keyboard) {
     console.log('\n📅 Календарь:');
-    console.log('=' .repeat(50));
+    console.log('='.repeat(50));
     
     keyboard.forEach((row, rowIndex) => {
         if (rowIndex === 0) {

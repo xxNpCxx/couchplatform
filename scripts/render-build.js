@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 
 console.log('🚀 Render Build Process Started');
-console.log('=' .repeat(50));
+console.log('='.repeat(50));
 
 // Функция для выполнения команд с обработкой ошибок
 function runCommand(command, description) {
@@ -63,9 +63,14 @@ function checkRenderEnvironment() {
     }
     
     if (missingVars.length > 0) {
-        console.error('❌ Missing required environment variables:', missingVars.join(', '));
-        console.error('Please configure these variables in Render dashboard');
-        return false;
+        if (process.env.RENDER) {
+            console.error('❌ Missing required environment variables:', missingVars.join(', '));
+            console.error('Please configure these variables in Render dashboard');
+            return false;
+        } else {
+            console.warn('⚠️ Missing env vars for local install:', missingVars.join(', '));
+            console.warn('Proceeding since this is not a Render environment.');
+        }
     }
     
     return true;

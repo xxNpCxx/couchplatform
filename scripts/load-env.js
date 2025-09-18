@@ -47,9 +47,13 @@ function loadEnvironment() {
     const missing = requiredVars.filter(key => !process.env[key]);
     
     if (missing.length > 0) {
-        console.error(`❌ Отсутствуют обязательные переменные: ${missing.join(', ')}`);
-        console.error(`💡 Создайте файл env.${env} или установите переменные окружения`);
-        process.exit(1);
+        if (process.env.DRY_RUN === '1' || process.env.DRY_RUN === 'true') {
+            console.warn(`⚠️ Отсутствуют обязательные переменные (DRY_RUN): ${missing.join(', ')}`);
+        } else {
+            console.error(`❌ Отсутствуют обязательные переменные: ${missing.join(', ')}`);
+            console.error(`💡 Создайте файл env.${env} или установите переменные окружения`);
+            process.exit(1);
+        }
     }
     
     console.log(`🎯 Окружение: ${process.env.NODE_ENV || 'development'}`);
