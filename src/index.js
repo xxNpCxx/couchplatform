@@ -9,9 +9,10 @@ const logger = require('./utils/logger');
 const MessageHandler = require('./handlers/messageHandler');
 const CallbackHandler = require('./handlers/callbackHandler');
 const db = require('./database/connection');
-const { createTables } = require('./database/migrate');
+const { createTables, ensureMigrations } = require('./database/migrate');
 const WebhookServer = require('./server');
 const InstanceChecker = require('../scripts/check-instance');
+const ReminderService = require('./services/reminderService');
 
 class ConsultationBot {
     constructor() {
@@ -21,6 +22,7 @@ class ConsultationBot {
         this.webhookServer = null;
         this.instanceChecker = null;
         this.isRunning = false;
+        this.reminderService = null;
     }
 
     // Инициализация бота
@@ -39,6 +41,8 @@ class ConsultationBot {
             // Проверяем и создаем таблицы базы данных
             logger.info('Проверка базы данных');
             await this.checkAndCreateTables();
+            // Мягкие миграции (добавление новых полей)
+            await ensureMigrations();
 
             // Создаем экземпляр бота для webhook
             this.bot = new TelegramBot(config.TELEGRAM_BOT_TOKEN, {
@@ -53,6 +57,7 @@ class ConsultationBot {
             // Инициализируем обработчики
             this.messageHandler = new MessageHandler(this.bot);
             this.callbackHandler = new CallbackHandler(this.bot, this.messageHandler);
+            this.reminderService = new ReminderService(this.bot);
 
             logger.success('Telegram бот инициализирован');
 
@@ -61,6 +66,9 @@ class ConsultationBot {
 
             // Запускаем HTTP сервер с webhook
             await this.startWebhookServer();
+
+            // Запускаем сервис напоминаний
+            this.reminderService.start();
 
             this.isRunning = true;
             logger.success('Бот запущен и готов к работе через webhook');
@@ -98,6 +106,13 @@ class ConsultationBot {
                 console.log('✅ Таблицы созданы успешно');
             } else {
                 console.log('✅ Таблицы уже существуют');
+            }
+            // Выполняем безопасные миграции (добавление новых полей)
+            try {
+                await ensureMigrations();
+                console.log('✅ Обновления схемы (ensureMigrations) применены');
+            } catch (e) {
+                console.warn('⚠️ Не удалось применить ensureMigrations, продолжаем работу:', e?.message);
             }
         } catch (error) {
             console.error('❌ Ошибка проверки/создания таблиц:', error);
@@ -174,6 +189,12 @@ class ConsultationBot {
             if (this.webhookServer) {
                 await this.webhookServer.stop();
                 console.log('✅ HTTP сервер остановлен');
+            }
+
+            // Останавливаем сервис напоминаний
+            if (this.reminderService) {
+                this.reminderService.stop();
+                console.log('✅ ReminderService остановлен');
             }
 
             // Закрываем соединение с базой данных

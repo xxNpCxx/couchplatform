@@ -18,6 +18,20 @@ const createTables = async () => {
             );
         `);
 
+        // Таблица для хранения пользователей бота
+        await db.query(`
+            CREATE TABLE IF NOT EXISTS ${tablePrefix}users (
+                user_id BIGINT PRIMARY KEY,
+                first_name VARCHAR(255),
+                last_name VARCHAR(255),
+                username VARCHAR(100),
+                phone VARCHAR(32),
+                language_code VARCHAR(10),
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+        `);
+
         // Таблица для хранения записей на консультации
         await db.query(`
             CREATE TABLE IF NOT EXISTS ${tablePrefix}consultations (
@@ -51,6 +65,8 @@ const createTables = async () => {
         await db.query(`
             CREATE INDEX IF NOT EXISTS idx_${tablePrefix}available_slots_date ON ${tablePrefix}available_slots(date);
             CREATE INDEX IF NOT EXISTS idx_${tablePrefix}available_slots_available ON ${tablePrefix}available_slots(is_available);
+            CREATE INDEX IF NOT EXISTS idx_${tablePrefix}users_username ON ${tablePrefix}users(username);
+            CREATE INDEX IF NOT EXISTS idx_${tablePrefix}users_phone ON ${tablePrefix}users(phone);
             CREATE INDEX IF NOT EXISTS idx_${tablePrefix}consultations_user_id ON ${tablePrefix}consultations(user_id);
             CREATE INDEX IF NOT EXISTS idx_${tablePrefix}consultations_slot_id ON ${tablePrefix}consultations(slot_id);
         `);
@@ -98,10 +114,68 @@ const addUsernameField = async () => {
     }
 };
 
+// Миграция для создания таблицы пользователей, если она отсутствует
+const addUsersTable = async () => {
+    try {
+        const tablePrefix = process.env.TABLE_PREFIX || 'consultation_';
+
+        await db.query(`
+            CREATE TABLE IF NOT EXISTS ${tablePrefix}users (
+                user_id BIGINT PRIMARY KEY,
+                first_name VARCHAR(255),
+                last_name VARCHAR(255),
+                username VARCHAR(100),
+                phone VARCHAR(32),
+                language_code VARCHAR(10),
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        `);
+
+        await db.query(`
+            CREATE INDEX IF NOT EXISTS idx_${tablePrefix}users_username ON ${tablePrefix}users(username);
+            CREATE INDEX IF NOT EXISTS idx_${tablePrefix}users_phone ON ${tablePrefix}users(phone);
+        `);
+
+        console.log('✅ Users table ensured');
+    } catch (error) {
+        console.error('❌ Error ensuring users table:', error);
+        throw error;
+    }
+};
+
+// Миграция для добавления флага отправленного напоминания за 15 минут
+const addReminderField = async () => {
+    try {
+        const tablePrefix = process.env.TABLE_PREFIX || 'consultation_';
+        const checkColumn = await db.query(`
+            SELECT column_name 
+            FROM information_schema.columns 
+            WHERE table_name = '${tablePrefix}consultations' 
+            AND column_name = 'reminder_15_sent'
+        `);
+
+        if (checkColumn.rows.length === 0) {
+            await db.query(`
+                ALTER TABLE ${tablePrefix}consultations 
+                ADD COLUMN reminder_15_sent BOOLEAN DEFAULT false
+            `);
+            console.log('✅ Field reminder_15_sent added to consultations table');
+        } else {
+            console.log('ℹ️ Field reminder_15_sent already exists');
+        }
+    } catch (error) {
+        console.error('❌ Error adding reminder_15_sent field:', error);
+        throw error;
+    }
+};
+
 const runMigrations = async () => {
     try {
         await createTables();
+        await addUsersTable();
         await addUsernameField();
+        await addReminderField();
         console.log('🎉 All migrations completed successfully');
         process.exit(0);
     } catch (error) {
@@ -114,4 +188,16 @@ if (require.main === module) {
     runMigrations();
 }
 
-module.exports = { createTables }; 
+// Безопасный запуск миграций из кода приложения
+const ensureMigrations = async () => {
+    try {
+        await addUsersTable();
+        await addUsernameField();
+        await addReminderField();
+    } catch (error) {
+        console.error('❌ ensureMigrations failed:', error);
+        // не пробрасываем, чтобы не ронять приложение при минорных миграциях
+    }
+};
+
+module.exports = { createTables, addUsernameField, addReminderField, ensureMigrations, addUsersTable };

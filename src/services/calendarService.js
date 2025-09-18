@@ -256,6 +256,24 @@ class CalendarService {
         }
     }
 
+    // Получение последних известных контактных данных пользователя
+    async getLastUserContact(userId) {
+        try {
+            const result = await db.query(`
+                SELECT user_name, user_phone
+                FROM ${this.tablePrefix}consultations
+                WHERE user_id = $1 AND user_phone IS NOT NULL AND user_phone <> ''
+                ORDER BY created_at DESC
+                LIMIT 1
+            `, [userId]);
+
+            return result.rows[0] || null;
+        } catch (error) {
+            console.error('Error getting last user contact:', error);
+            throw error;
+        }
+    }
+
     // Получение всех записей (для администратора)
     async getAllBookings() {
         try {

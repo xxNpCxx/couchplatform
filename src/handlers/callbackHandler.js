@@ -1,5 +1,6 @@
 const calendarService = require('../services/calendarService');
 const calendarKeyboard = require('../utils/calendarKeyboard');
+const usersService = require('../services/usersService');
 const moment = require('moment-timezone');
 
 class CallbackHandler {
@@ -184,6 +185,38 @@ class CallbackHandler {
             return;
         }
         
+        // Проверяем, есть ли уже сохранённый телефон у пользователя
+        let userRecord = null;
+        try {
+            userRecord = await usersService.getById(userId);
+        } catch (e) {
+            console.warn('⚠️ Не удалось получить пользователя:', e?.message);
+        }
+
+        const isPhoneKnown = !!(userRecord && userRecord.phone && String(userRecord.phone).trim() !== '');
+
+        if (isPhoneKnown) {
+            // Пропускаем запрос контакта, сразу спрашиваем комментарий
+            const fullName = [userRecord.first_name, userRecord.last_name].filter(Boolean).join(' ') || 'Пользователь';
+            this.messageHandler.setUserState(userId, {
+                type: 'waiting_notes',
+                slotId: slotId,
+                userName: fullName,
+                userPhone: userRecord.phone,
+                contactProcessed: true
+            });
+
+            await this.bot.answerCallbackQuery(callbackQuery.id, { text: '✅ Данные уже есть' });
+
+            await this.bot.sendMessage(chatId,
+                '✅ Твои контактные данные уже сохранены.\n\n📝 Хочешь добавить комментарий к записи? (или напиши "нет" для пропуска):',
+                { reply_markup: { remove_keyboard: true } }
+            );
+
+            console.log('✅ Телефон известен, пропустили запрос контакта');
+            return;
+        }
+
         // Устанавливаем состояние пользователя для сбора данных
         this.messageHandler.setUserState(userId, {
             type: 'waiting_contact',

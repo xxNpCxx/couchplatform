@@ -1,5 +1,6 @@
 const calendarService = require('../services/calendarService');
 const calendarKeyboard = require('../utils/calendarKeyboard');
+const usersService = require('../services/usersService');
 const moment = require('moment-timezone');
 
 class MessageHandler {
@@ -14,6 +15,20 @@ class MessageHandler {
         const chatId = msg.chat.id;
         const userId = msg.from.id;
         const userName = msg.from.first_name || msg.from.username || 'Пользователь';
+
+        // Апсерт пользователя (без телефона)
+        try {
+            await usersService.upsertUser({
+                user_id: userId,
+                first_name: msg.from.first_name || null,
+                last_name: msg.from.last_name || null,
+                username: msg.from.username || null,
+                phone: null,
+                language_code: msg.from.language_code || null
+            });
+        } catch (e) {
+            console.warn('⚠️ Не удалось сохранить пользователя при /start:', e?.message);
+        }
 
         const welcomeText = `👋 Привет, ${userName}!
 
@@ -109,6 +124,20 @@ class MessageHandler {
         const chatId = msg.chat.id;
         const userId = msg.from.id;
         const text = msg.text;
+
+        // Апсерт пользователя на любое сообщение (без телефона)
+        try {
+            await usersService.upsertUser({
+                user_id: userId,
+                first_name: msg.from.first_name || null,
+                last_name: msg.from.last_name || null,
+                username: msg.from.username || null,
+                phone: null,
+                language_code: msg.from.language_code || null
+            });
+        } catch (e) {
+            console.warn('⚠️ Не удалось сохранить пользователя при сообщении:', e?.message);
+        }
 
         console.log('📨 Обработка текстового сообщения:', {
             userId,
@@ -260,6 +289,20 @@ class MessageHandler {
         userState.type = 'waiting_notes';
         userState.contactProcessed = true; // Отмечаем что контакт обработан
         this.userStates.set(userId, userState);
+
+        // Апсерт пользователя с телефоном
+        try {
+            await usersService.upsertUser({
+                user_id: userId,
+                first_name: msg.contact.first_name || msg.from.first_name || null,
+                last_name: msg.contact.last_name || msg.from.last_name || null,
+                username: msg.from.username || null,
+                phone: msg.contact.phone_number || null,
+                language_code: msg.from.language_code || null
+            });
+        } catch (e) {
+            console.warn('⚠️ Не удалось сохранить контакт пользователя:', e?.message);
+        }
 
         console.log('📝 Переходим к вводу комментария');
 
